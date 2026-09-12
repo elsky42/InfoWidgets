@@ -263,13 +263,14 @@ namespace InfoWidgets
         }
 
         unsigned int color() const { return DrawUtils::rgbaToColor(_valueColor.value_or(_color)); }
-        unsigned int outlineColor() const { return DrawUtils::rgbaToColor(_outlineColor); }
+        unsigned int outlineColor() const { return DrawUtils::rgbaToColor(_outlineValueColor.value_or(_outlineColor)); }
 
     protected:
         ImGuiMCP::ImVec4 _color{1.0f, 1.0f, 1.0f, 1.0f};
         ImGuiMCP::ImVec4 _outlineColor{0.0f, 0.0f, 0.0f, 1.0f};
         int _outlineSize{1};
         std::optional<ImGuiMCP::ImVec4> _valueColor{std::nullopt};
+        std::optional<ImGuiMCP::ImVec4> _outlineValueColor{std::nullopt};
     };
 
 }

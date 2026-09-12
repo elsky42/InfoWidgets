@@ -24,6 +24,7 @@
 #include "SeptimWidget.h"
 #include "ShoutCooldownWidget.h"
 #include "SleepWidget.h"
+#include "SpellCostWidget.h"
 #include "SpellPowerWidget.h"
 #include "StaminaRegenWidget.h"
 #include "TimeOfDayWidget.h"
@@ -157,6 +158,18 @@ namespace InfoWidgets::PluginHUD
     WIDGET_RENDER_FUNCTION(massTextWidget);
     static MassIconWidget massIconWidget;
     WIDGET_RENDER_FUNCTION(massIconWidget);
+    static MainHandHealthCostTextWidget mainHandHealthCostTextWidget;
+    WIDGET_RENDER_FUNCTION(mainHandHealthCostTextWidget);
+    static OffHandHealthCostTextWidget offHandHealthCostTextWidget;
+    WIDGET_RENDER_FUNCTION(offHandHealthCostTextWidget);
+    static MainHandStaminaCostTextWidget mainHandStaminaCostTextWidget;
+    WIDGET_RENDER_FUNCTION(mainHandStaminaCostTextWidget);
+    static OffHandStaminaCostTextWidget offHandStaminaCostTextWidget;
+    WIDGET_RENDER_FUNCTION(offHandStaminaCostTextWidget);
+    static MainHandMagickaCostTextWidget mainHandMagickaCostTextWidget;
+    WIDGET_RENDER_FUNCTION(mainHandMagickaCostTextWidget);
+    static OffHandMagickaCostTextWidget offHandMagickaCostTextWidget;
+    WIDGET_RENDER_FUNCTION(offHandMagickaCostTextWidget);
 
     static std::vector<Widget *> widgets = {
         &noiseTextWidget,
@@ -213,7 +226,13 @@ namespace InfoWidgets::PluginHUD
         &timeOfDayTextWidget,
         &timeOfDayIconWidget,
         &massTextWidget,
-        &massIconWidget};
+        &massIconWidget,
+        &mainHandHealthCostTextWidget,
+        &offHandHealthCostTextWidget,
+        &mainHandStaminaCostTextWidget,
+        &offHandStaminaCostTextWidget,
+        &mainHandMagickaCostTextWidget,
+        &offHandMagickaCostTextWidget};
 
     static void saveConfig()
     {
@@ -449,6 +468,9 @@ namespace InfoWidgets::PluginHUD
         SKSEMenuFramework::AddSectionItem("Widgets / Main Hand Attack Speed Text", rendermainHandAttackSpeedTextWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Main Hand Charge Icon", rendermainHandChargeIconWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Main Hand Charge Text", rendermainHandChargeTextWidgetSettings);
+        SKSEMenuFramework::AddSectionItem("Widgets / Main Hand Health Cost Text", rendermainHandHealthCostTextWidgetSettings);
+        SKSEMenuFramework::AddSectionItem("Widgets / Main Hand Magicka Cost Text", rendermainHandMagickaCostTextWidgetSettings);
+        SKSEMenuFramework::AddSectionItem("Widgets / Main Hand Stamina Cost Text", rendermainHandStaminaCostTextWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Mass Icon", rendermassIconWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Mass Text", rendermassTextWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Movement Speed Icon", rendermovementSpeedIconWidgetSettings);
@@ -459,6 +481,9 @@ namespace InfoWidgets::PluginHUD
         SKSEMenuFramework::AddSectionItem("Widgets / Off Hand Attack Speed Text", renderoffHandAttackSpeedTextWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Off Hand Charge Icon", renderoffHandChargeIconWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Off Hand Charge Text", renderoffHandChargeTextWidgetSettings);
+        SKSEMenuFramework::AddSectionItem("Widgets / Off Hand Health Cost Text", renderoffHandHealthCostTextWidgetSettings);
+        SKSEMenuFramework::AddSectionItem("Widgets / Off Hand Magicka Cost Text", renderoffHandMagickaCostTextWidgetSettings);
+        SKSEMenuFramework::AddSectionItem("Widgets / Off Hand Stamina Cost Text", renderoffHandStaminaCostTextWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Poison Resist Icon", renderpoisonResistIconWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Poison Resist Text", renderpoisonResistTextWidgetSettings);
         SKSEMenuFramework::AddSectionItem("Widgets / Septim Icon", renderseptimIconWidgetSettings);
