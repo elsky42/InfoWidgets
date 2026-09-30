@@ -317,6 +317,23 @@ namespace InfoWidgets::PluginHUD
         ImGuiMCP::ImGui::Text("Version: %s", Plugin::Version.string(".").c_str());
     }
 
+    // CommonLibSSE-NG's IMenu::UsesCursor()/UsesBlurredBackground() test each
+    // other's flag, so the flag is checked directly here.
+    static bool AnyCursorMenuOpen(RE::UI *ui)
+    {
+        RE::BSSpinLockGuard guard(ui->processMessagesLock);
+        for (const auto &menu : ui->menuStack)
+        {
+            if (!menu)
+                continue;
+            if (menu->menuFlags.all(RE::UI_MENU_FLAGS::kAlwaysOpen))
+                continue;
+            if (menu->menuFlags.all(RE::UI_MENU_FLAGS::kUsesCursor))
+                return true;
+        }
+        return false;
+    }
+
     static bool ShouldDisplay()
     {
         auto *player = RE::PlayerCharacter::GetSingleton();
@@ -353,7 +370,9 @@ namespace InfoWidgets::PluginHUD
                !ui->IsMenuOpen(RE::LoadingMenu::MENU_NAME) &&
                !ui->IsMenuOpen(RE::FaderMenu::MENU_NAME) &&
                !ui->IsMenuOpen(RE::DialogueMenu::MENU_NAME) &&
-               !ui->IsMenuOpen(RE::LockpickingMenu::MENU_NAME);
+               !ui->IsMenuOpen(RE::LockpickingMenu::MENU_NAME) &&
+               !ui->IsMenuOpen(RE::BookMenu::MENU_NAME) &&
+               !AnyCursorMenuOpen(ui);
     }
 
     static void UpdateAutoFontSize(float maxWidgetSize, float deltaTime)
