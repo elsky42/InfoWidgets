@@ -23,6 +23,7 @@ set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
 add_subdirectory(extern/CommonLibSSE-NG)
 find_package(spdlog CONFIG REQUIRED)
+find_package(yoga CONFIG REQUIRED)
 
 file(GLOB_RECURSE PLUGIN_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
@@ -53,6 +54,7 @@ target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE
 target_link_libraries(${PROJECT_NAME} PRIVATE
     CommonLibSSE::CommonLibSSE
     spdlog::spdlog
+    yoga::yogacore
     d3d11
     dxgi
     d3dcompiler
