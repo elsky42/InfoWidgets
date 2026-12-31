@@ -14,5 +14,6 @@
     "commonlib-shared",
     "tomlplusplus",
     "yoga"
-  ]
+  ],
+  "builtin-baseline": "e55144c5a465b53bc71bd0b59111ea0b8bb039a5"
 }
