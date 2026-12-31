@@ -15,6 +15,7 @@ namespace InfoWidgets::ContainerExport
         constexpr int kFormat = 1;
         constexpr std::size_t kMaxFileBytes = 1024 * 1024;
         constexpr std::size_t kMaxContainers = 200;
+        constexpr std::size_t kMaxNesting = 16;
         constexpr std::size_t kMaxTextBytes = 256;
         constexpr double kMaxNumber = 1000.0;
         constexpr float kMaxDrawnSize = 1.0f;
@@ -83,6 +84,15 @@ namespace InfoWidgets::ContainerExport
                 }
             }
             return true;
+        }
+
+        bool isTooDeep(const ContainerTree::Forest &containers, const Container &container)
+        {
+            std::size_t depth = 0;
+            for (const auto *at = &container; at; at = ContainerTree::parentOf(containers, at->id, true))
+                if (++depth > kMaxNesting)
+                    return true;
+            return false;
         }
 
         void collect(const ContainerTree::Forest &containers, const std::string &id, ContainerTree::Forest &picked)
@@ -193,6 +203,9 @@ namespace InfoWidgets::ContainerExport
         const auto isRoot = [&](const Container &container) {
             return ContainerTree::isTopLevel(bundle.containers, container);
         };
+        if (std::any_of(bundle.containers.begin(), bundle.containers.end(),
+                        [&](const Container &container) { return isTooDeep(bundle.containers, container); }))
+            return std::nullopt;
         if (std::count_if(bundle.containers.begin(), bundle.containers.end(), isRoot) != 1)
             return std::nullopt;
         std::iter_swap(bundle.containers.begin(),

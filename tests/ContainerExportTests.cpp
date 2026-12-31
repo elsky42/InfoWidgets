@@ -237,7 +237,8 @@ namespace
                         (i + 1 < count ? "children = [{kind = 'container', id = 'c" + std::to_string(i + 1) + "'}]\n" : "");
             return text;
         };
-        check(parse(nestedFile(200)).has_value(), "200 nested containers still work");
+        check(parse(nestedFile(16)).has_value(), "16 nested containers still work");
+        check(!parse(nestedFile(17)), "deeper nesting, which gets slow to lay out");
         check(!parse(nestedFile(201)), "more are rejected");
 
         auto unusable = resists();
