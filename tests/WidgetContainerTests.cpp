@@ -27,6 +27,7 @@ namespace
         container.layout = LayoutMode::Column;
         container.align = LayoutAlign::End;
         container.gap = 0.0125f;
+        container.columnGap = 0.0175f;
         container.steadyWidth = true;
         container.position[0] = 0.62f;
         container.position[1] = 0.31f;
@@ -53,6 +54,7 @@ namespace
         check(actual.layout == expected.layout, context + ": layout");
         check(actual.align == expected.align, context + ": align");
         checkNear(actual.gap, expected.gap, context + ": gap");
+        checkNear(actual.columnGap, expected.columnGap, context + ": columnGap");
         check(actual.steadyWidth == expected.steadyWidth, context + ": steadyWidth");
         checkNear(actual.position[0], expected.position[0], context + ": position.x");
         checkNear(actual.position[1], expected.position[1], context + ": position.y");
@@ -79,7 +81,7 @@ namespace
         ContainerData::write(populated(), table);
 
         const std::set<std::string> expected{
-            "id", "name", "layout", "align", "gap", "steadyWidth",
+            "id", "name", "layout", "align", "gap", "columnGap", "steadyWidth",
             "position", "sizeScale",
             "anchorX", "anchorY", "overrideColor", "color", "children"};
 
@@ -291,7 +293,8 @@ namespace
         check(ContainerData::layoutName(LayoutMode::None) == "none", "none");
         check(ContainerData::layoutName(LayoutMode::Row) == "row", "row");
         check(ContainerData::layoutName(LayoutMode::Column) == "column", "column");
-        check(ContainerData::layoutName(static_cast<LayoutMode>(3)) == "none",
+        check(ContainerData::layoutName(LayoutMode::Table) == "table", "table");
+        check(ContainerData::layoutName(static_cast<LayoutMode>(4)) == "none",
               "a layout outside the enum falls back rather than reading past the table");
 
         check(ContainerData::alignName(LayoutAlign::Start) == "start", "start");

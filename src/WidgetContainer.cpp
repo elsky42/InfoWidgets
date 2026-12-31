@@ -11,7 +11,7 @@ namespace InfoWidgets::ContainerData
 
     namespace
     {
-        constexpr std::string_view layoutNames[]{"none", "row", "column"};
+        constexpr std::string_view layoutNames[]{"none", "row", "column", "table"};
         constexpr std::string_view alignNames[]{"start", "center", "end"};
 
         template <class Enum, std::size_t N>
@@ -125,6 +125,7 @@ namespace InfoWidgets::ContainerData
             container.align = fromName(*value, alignNames, container.align);
 
         container.gap = table["gap"].value_or(container.gap);
+        container.columnGap = table["columnGap"].value_or(container.columnGap);
         container.steadyWidth = table["steadyWidth"].value_or(container.steadyWidth);
         container.sizeScale = table["sizeScale"].value_or(container.sizeScale);
 
@@ -172,6 +173,7 @@ namespace InfoWidgets::ContainerData
         table.insert_or_assign("layout", std::string(layoutName(container.layout)));
         table.insert_or_assign("align", std::string(alignName(container.align)));
         table.insert_or_assign("gap", container.gap);
+        table.insert_or_assign("columnGap", container.columnGap);
         table.insert_or_assign("steadyWidth", container.steadyWidth);
         table.insert_or_assign("sizeScale", container.sizeScale);
 

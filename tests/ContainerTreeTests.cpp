@@ -78,6 +78,25 @@ namespace
                   "a free widget is not scaled");
     }
 
+    void testTableOf()
+    {
+        std::printf("only a row directly inside a table is a table row\n");
+        const Forest forest{make("table", LayoutMode::Table, {nested("row"), nested("column"), widget("Alone")}),
+                            make("row", LayoutMode::Row, {widget("Cell"), nested("deeper")}),
+                            make("deeper", LayoutMode::Row, {widget("Deeper")}),
+                            make("column", LayoutMode::Column, {widget("Stacked")})};
+        check(ContainerTree::tableOf(forest, at(forest, "row")) == &at(forest, "table"), "a row in a table");
+        check(!ContainerTree::tableOf(forest, at(forest, "deeper")), "a row in that row");
+        check(!ContainerTree::tableOf(forest, at(forest, "column")), "a column in a table");
+        check(!ContainerTree::tableOf(forest, at(forest, "table")), "the table itself");
+        for (const char *name : {"Cell", "Alone"})
+            check(ContainerTree::inheritedFor(forest, name).table == &at(forest, "table"),
+                  std::string("the table aligns ") + name);
+        for (const char *name : {"Deeper", "Stacked"})
+            check(!ContainerTree::inheritedFor(forest, name).table, std::string("but not ") + name);
+        check(ContainerTree::inheritedFor(forest, "Alone").positionedBy == &at(forest, "table"), "the table places its items");
+    }
+
     void testCopyGapInside()
     {
         std::printf("copying a gap reaches every container inside, once\n");
@@ -92,6 +111,7 @@ namespace
 
         ContainerTree::copyGapInside(forest, "middle");
         checkNear(at(forest, "inner").gap, 0.05f, "a container inside takes it");
+        checkNear(at(forest, "inner").columnGap, 0.05f, "between its columns too");
         checkNear(at(forest, "outer").gap, 0.001f, "the parent does not");
         checkNear(at(forest, "unrelated").gap, 0.001f, "nor an unrelated container");
 
@@ -482,6 +502,7 @@ int main()
 {
     testParentAndTopLevel();
     testScale();
+    testTableOf();
     testCopyGapInside();
     testInheritedStyle();
     testPositionedBy();

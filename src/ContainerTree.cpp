@@ -62,6 +62,12 @@ namespace InfoWidgets::ContainerTree
         return scale;
     }
 
+    const Container *tableOf(const Forest &containers, const Container &container)
+    {
+        const auto *parent = parentOf(containers, container.id, true);
+        return container.layout == LayoutMode::Row && parent && parent->layout == LayoutMode::Table ? parent : nullptr;
+    }
+
     void copyGapInside(Forest &containers, const std::string &id)
     {
         const auto *source = find(containers, id);
@@ -76,6 +82,7 @@ namespace InfoWidgets::ContainerTree
             {
                 const float scale = scaleOf(containers, *nested);
                 nested->gap = scale > 0.0f ? drawnGap / scale : source->gap;
+                nested->columnGap = nested->gap;
                 copyGapInside(containers, child.id);
             }
         }
@@ -231,6 +238,7 @@ namespace InfoWidgets::ContainerTree
         if (parent->layout != LayoutMode::None)
             inherited.positionedBy = parent;
         inherited.scale = scaleOf(containers, *parent);
+        inherited.table = parent->layout == LayoutMode::Table ? parent : tableOf(containers, *parent);
         for (const auto *ancestor : chainFrom(containers, parent))
             if (ancestor->overrideColor && !inherited.color)
                 inherited.color = ancestor;

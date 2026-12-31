@@ -20,6 +20,7 @@ namespace InfoWidgets
     {
         std::optional<ImGuiMCP::ImVec2> position{std::nullopt};
         float laidOutWidth{0.0f};
+        std::optional<LayoutAlign> textAlign{std::nullopt};
         float sizeScale{1.0f};
         std::optional<ImGuiMCP::ImVec4> color{std::nullopt};
     };
@@ -75,6 +76,7 @@ namespace InfoWidgets
         virtual void loadShared(const toml::table &, const std::string & /*section*/) {}
         virtual void saveShared(toml::table &, const std::string & /*section*/) {}
         virtual bool isIcon() const { return false; }
+        virtual bool isShowing() const = 0;
         // Widest rendering this widget can produce, used to hold its slot in a
         // layout while it is hidden or showing a shorter value.
         virtual std::string layoutSample() const { return {}; }
@@ -230,6 +232,7 @@ namespace InfoWidgets
             _effectiveSize = _size * mods.sizeScale;
             _laidOut = mods.position.has_value();
             _laidOutWidth = mods.laidOutWidth;
+            _effectiveAlignment = mods.textAlign.value_or(_horizontalAlignment);
         }
 
         bool isLaidOut() const { return _laidOut; }
@@ -237,11 +240,12 @@ namespace InfoWidgets
         float alignedLeft(float textWidth) const
         {
             const float slack = _laidOut ? std::max(0.0f, _laidOutWidth - textWidth) : -textWidth;
-            return normalizedPosition().x + slack * WidgetGeometry::anchorFactor(_horizontalAlignment);
+            return normalizedPosition().x + slack * WidgetGeometry::anchorFactor(_effectiveAlignment);
         }
 
         void bakeLayout()
         {
+            _horizontalAlignment = _effectiveAlignment;
             const float screenWidth = D3DRenderer::GetDisplayWidth();
             if (_laidOut && screenWidth > 0.0f)
             {
@@ -260,6 +264,7 @@ namespace InfoWidgets
     private:
         ImGuiMCP::ImVec2 _effectivePosition{0.1f, 0.1f};
         float _effectiveSize{0.1f};
+        LayoutAlign _effectiveAlignment{LayoutAlign::Start};
         bool _laidOut{false};
         float _laidOutWidth{0.0f};
         bool _configActive{false};

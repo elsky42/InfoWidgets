@@ -822,13 +822,13 @@ namespace InfoWidgets::WidgetLayout
             return joined;
         }
 
-        bool renderArrangement(Container &container)
+        bool renderArrangement(Container &container, ConfigContext &context)
         {
             ConfigUi::section("Arrangement");
 
             bool changed = false;
             int layout = static_cast<int>(container.layout);
-            if (ConfigUi::choice("Arrange as", layout, {"Free", "Row", "Column"}))
+            if (ConfigUi::choice("Arrange as", layout, {"Free", "Row", "Column", "Table"}))
             {
                 if (static_cast<LayoutMode>(layout) == LayoutMode::None)
                     freezeContents(container.id);
@@ -840,12 +840,29 @@ namespace InfoWidgets::WidgetLayout
             {
                 ConfigUi::hint("Each item keeps its own position inside this container.");
             }
+            else if (container.layout == LayoutMode::Table)
+            {
+                const float scale = Tree::scaleOf(containers(), container);
+                ConfigUi::hint("Each row container inside is a line of the table, and its items line up in columns.");
+                changed |= ConfigUi::drawnPercent("Row gap", &container.gap, scale, 0.05f, 0.0f, 100.0f);
+                changed |= ConfigUi::drawnPercent("Column gap", &container.columnGap, scale, 0.05f, 0.0f, 100.0f);
+                int align = static_cast<int>(container.align);
+                if (ConfigUi::choice("Align text", align, {"Left", "Center", "Right"}))
+                {
+                    container.align = static_cast<LayoutAlign>(align);
+                    changed = true;
+                }
+            }
             else
             {
-                changed |= ConfigUi::drawnPercent("Gap", &container.gap, Tree::scaleOf(containers(), container), 0.05f,
+                const auto *table = Tree::tableOf(containers(), container);
+                if (table)
+                    ConfigUi::setByContainer("The gap is set by " + table->name + ".", *table, context);
+                else
+                    changed |= ConfigUi::drawnPercent("Gap", &container.gap, Tree::scaleOf(containers(), container), 0.05f,
                                                   0.0f, 100.0f);
-                if (std::any_of(container.children.begin(), container.children.end(),
-                                [](const ContainerChild &child) { return child.isContainer; }))
+                if (!table && std::any_of(container.children.begin(), container.children.end(),
+                                          [](const ContainerChild &child) { return child.isContainer; }))
                 {
                     if (Gui::Button("Copy gap to containers inside"))
                     {
@@ -1020,7 +1037,7 @@ namespace InfoWidgets::WidgetLayout
                 {
                     changed |= renderContents(*container);
                     changed |= renderPlacement(*container, context);
-                    changed |= renderArrangement(*container);
+                    changed |= renderArrangement(*container, context);
                     changed |= renderAppearance(*container);
                 }
                 else if (widget)

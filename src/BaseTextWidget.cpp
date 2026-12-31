@@ -34,7 +34,10 @@ namespace InfoWidgets
 
         ConfigUi::section("Appearance");
         changed |= RectMixin::renderSizeConfig(context.inherited.scale,
-                                               !context.parent || (context.parent->steadyWidth && !isIcon()));
+                                               !context.parent ||
+                                                   (context.parent->steadyWidth && !isIcon() && !context.inherited.table));
+        if (const auto *table = context.inherited.table; table && !isIcon())
+            ConfigUi::setByContainer("Text alignment is set by " + table->name + ".", *table, context);
         if (hasConfigurableColor())
             changed |= ColoredMixin::renderColorConfig(context, hasStatusColors() ? "Normal color" : "Color");
         changed |= renderAppearanceConfig();
@@ -122,9 +125,12 @@ namespace InfoWidgets
             {
                 _wasEnabled = false;
                 disable();
+                if (isLaidOut())
+                    WidgetLayout::markDirty();
             }
             return;
         }
+        const bool wasShowing = _wasEnabled && !_text.empty();
         if (PollingMixin::tick(deltaTime, pollingIntervalSeconds()))
         {
             update();
@@ -134,8 +140,13 @@ namespace InfoWidgets
                 WidgetLayout::markDirty();
             }
         }
-        render();
         _wasEnabled = true;
+        if (isLaidOut() && !wasShowing && !_text.empty())
+        {
+            WidgetLayout::markDirty();
+            return;
+        }
+        render();
     }
 
     void BaseTextWidget::render()
@@ -148,7 +159,7 @@ namespace InfoWidgets
         pos.y = std::round(pos.y);
         float size = normalizedSize();
 
-        if (_horizontalAlignment != LayoutAlign::Start && !_text.empty())
+        if (!_text.empty())
             pos.x = alignedLeft(f->CalcTextSizeA(size, FLT_MAX, 0.0f, _text.c_str()).x);
 
         const auto &outline = outlineStyle();

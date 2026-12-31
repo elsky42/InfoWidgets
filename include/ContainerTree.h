@@ -20,6 +20,8 @@ namespace InfoWidgets::ContainerTree
 
     const Container *topLevelAncestorOf(const Forest &containers, const std::string &widgetName);
 
+    const Container *tableOf(const Forest &containers, const Container &container);
+
     float scaleOf(const Forest &containers, const Container &container);
 
     void copyGapInside(Forest &containers, const std::string &id);
@@ -49,6 +51,7 @@ namespace InfoWidgets::ContainerTree
         const Container *positionedBy{nullptr};
         const Container *color{nullptr};
         float scale{1.0f};
+        const Container *table{nullptr};
     };
 
     Inherited inheritedFor(const Forest &containers, const std::string &widgetName);

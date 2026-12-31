@@ -45,14 +45,19 @@ namespace InfoWidgets::WidgetLayout
             const auto base = widget->basePosition();
             return LayoutEngine::Leaf{{base.x, base.y}, [widget](float scale, bool steadyWidth) {
                                           return widget->measureForLayout(widget->baseSize() * scale, steadyWidth);
-                                      }};
+                                      }, widget->isIcon(), widget->isShowing()};
         }
 
-        void computeLayout()
+        void computeLayout(bool showHidden = false)
         {
             const float screenWidth = D3DRenderer::GetDisplayWidth();
             const float screenHeight = D3DRenderer::GetDisplayHeight();
-            s_layout = LayoutEngine::compute(s_containers, screenWidth, screenHeight, leafFor);
+            s_layout = LayoutEngine::compute(s_containers, screenWidth, screenHeight, [showHidden](const std::string &name) {
+                auto leaf = leafFor(name);
+                if (leaf && showHidden)
+                    leaf->isShowing = true;
+                return leaf;
+            });
             if (s_layout.measureFailed)
                 markDirty();
 
@@ -68,10 +73,10 @@ namespace InfoWidgets::WidgetLayout
                 SKSE::log::warn("{} widget(s) are off screen, one is {}", s_offScreen.size(), s_offScreen.front());
         }
 
-        void recompose()
+        void recompose(bool showHidden = false)
         {
             if (hasScreen())
-                computeLayout();
+                computeLayout(showHidden);
             else
                 markDirty();
 
@@ -89,6 +94,8 @@ namespace InfoWidgets::WidgetLayout
                 {
                     mods.position = toFraction(rect->second.x, rect->second.y - s_layout.inkTops.at(name));
                     mods.laidOutWidth = rect->second.width;
+                    if (inherited.table && !widget->isIcon())
+                        mods.textAlign = inherited.table->align;
                 }
                 widget->applyGroupModifiers(mods);
             }
@@ -285,6 +292,7 @@ namespace InfoWidgets::WidgetLayout
 
         void freezeContents(const std::string &containerId)
         {
+            recompose(true);
             const auto positions =
                 WidgetGeometry::freezeContents(s_containers, containerId, s_layout.widgets, s_layout.boxes,
                                                D3DRenderer::GetDisplayWidth(), D3DRenderer::GetDisplayHeight());
@@ -299,6 +307,7 @@ namespace InfoWidgets::WidgetLayout
             if (!container)
                 return;
 
+            recompose(true);
             const std::vector<ContainerChild> orphans = container->children;
             for (const auto &child : orphans)
                 releaseChild(child);
@@ -448,12 +457,17 @@ namespace InfoWidgets::WidgetLayout
 
         const ContainerChild &selected = selection();
         for (const auto &[id, rect] : s_layout.boxes)
-            if (selected != ContainerChild{true, id})
+            if (selected != ContainerChild{true, id} && rect.height > 0.0f)
                 outline(rect, boxColor, 1.0f);
 
         if (!selected.isContainer)
         {
-            outlineWidget(selected.id, selectedColor, 2.0f, kSelectedMargin);
+            const auto *widget = findWidget(selected.id);
+            const auto slot = s_layout.widgets.find(selected.id);
+            if (widget && widget->isShowing() && slot != s_layout.widgets.end() && slot->second.height > 0.0f)
+                outline(slot->second, selectedColor, 2.0f, kSelectedMargin);
+            else
+                outlineWidget(selected.id, selectedColor, 2.0f, kSelectedMargin);
             return;
         }
 
@@ -462,7 +476,7 @@ namespace InfoWidgets::WidgetLayout
             return;
         outlineDescendantWidgets(*container, memberColor);
 
-        if (const auto frame = s_layout.boxes.find(selected.id); frame != s_layout.boxes.end())
+        if (const auto frame = s_layout.boxes.find(selected.id); frame != s_layout.boxes.end() && frame->second.height > 0.0f)
             outline(frame->second, selectedColor, 2.0f, kSelectedMargin);
     }
 

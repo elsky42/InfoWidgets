@@ -20,6 +20,8 @@ namespace
         float y{0.0f};
         float width{0.0f};
         float height{0.0f};
+        bool isIcon{false};
+        bool isShowing{true};
     };
 
     using Widgets = std::unordered_map<std::string, FakeWidget>;
@@ -37,6 +39,8 @@ namespace
                 LayoutEngine::Leaf leaf;
                 leaf.position[0] = widget.x / kWidth;
                 leaf.position[1] = widget.y / kHeight;
+                leaf.isIcon = widget.isIcon;
+                leaf.isShowing = widget.isShowing;
                 leaf.measure = [widget](float scale, bool steadyWidth) -> std::optional<WidgetMetrics> {
                     const float width = std::max(widget.width, steadyWidth ? kSteadyWidth : 0.0f);
                     return WidgetMetrics{width * scale, 0.0f, widget.height * scale};
@@ -376,6 +380,107 @@ namespace
               "nor for an unknown container");
     }
 
+    Forest summonsTable()
+    {
+        Forest forest{
+            make("table", LayoutMode::Table, 100, 50, {nested("r1"), nested("r2")}),
+            make("r1", LayoutMode::Row, 0, 0, {widget("Icon1"), widget("Text1")}),
+            make("r2", LayoutMode::Row, 0, 0, {widget("Icon2"), widget("Text2")}),
+        };
+        forest[0].gap = 5.0f / kHeight;
+        forest[0].columnGap = 10.0f / kHeight;
+        forest[1].gap = 70.0f / kHeight;
+        return forest;
+    }
+
+    const Widgets kSummons{{"Icon1", {0, 0, 12, 20, true}}, {"Text1", {0, 0, 50, 10}},
+                           {"Icon2", {0, 0, 20, 20, true}}, {"Text2", {0, 0, 30, 10}}};
+
+    void testTableLinesUpColumns()
+    {
+        std::printf("a table lines up the items of its rows in columns\n");
+
+        auto forest = summonsTable();
+        auto result = layOut(forest, kSummons);
+        checkRect(result.widgets.at("Icon1"), {104, 50, 12, 20}, "a narrow icon is centered in its column");
+        checkRect(result.widgets.at("Icon2"), {100, 75, 20, 20}, "the widest icon fills it");
+        checkRect(result.widgets.at("Text1"), {130, 50, 50, 10}, "texts start together, the gap of the row is not used");
+        checkRect(result.widgets.at("Text2"), {130, 75, 50, 10}, "and get the width of their column");
+        checkRect(result.boxes.at("r1"), {100, 50, 80, 20}, "a row is as wide as the table");
+        checkRect(result.boxes.at("r2"), {100, 75, 80, 20}, "every row is");
+        checkRect(result.boxes.at("table"), {100, 50, 80, 45}, "the table wraps its rows");
+
+        anchor(forest[0], LayoutAlign::End, LayoutAlign::Center);
+        checkRect(layOut(forest, kSummons).boxes.at("table"), {20, 27.5f, 80, 45}, "its anchor uses the final size");
+
+        anchor(forest[0], LayoutAlign::Start, LayoutAlign::Start);
+        forest[0].sizeScale = 2.0f;
+        checkRect(layOut(forest, kSummons).widgets.at("Text2"), {160, 100, 100, 20}, "the scale reaches gaps and columns");
+    }
+
+    void testTableHiddenItems()
+    {
+        std::printf("hidden rows close up, hidden items keep their place\n");
+
+        const auto forest = summonsTable();
+        auto widgets = kSummons;
+        widgets.at("Icon1").isShowing = widgets.at("Text1").isShowing = false;
+        auto result = layOut(forest, widgets);
+        checkRect(result.widgets.at("Icon2"), {100, 50, 20, 20}, "the next row moves up");
+        checkRect(result.boxes.at("table"), {100, 50, 60, 20}, "a hidden row does not widen the columns");
+        checkRect(result.widgets.at("Text1"), {100, 50, 0, 0}, "a hidden widget still belongs to the layout");
+        checkRect(result.boxes.at("r1"), {100, 50, 0, 0}, "and so does its row");
+
+        widgets.at("Text1").isShowing = true;
+        checkRect(layOut(forest, widgets).widgets.at("Text1"), {130, 50, 50, 10}, "one hidden item keeps its place");
+
+        widgets = kSummons;
+        widgets.erase("Icon1");
+        checkRect(layOut(forest, widgets).widgets.at("Text1"), {130, 50, 50, 10}, "also when it is off the HUD");
+        widgets.erase("Icon2");
+        checkRect(layOut(forest, widgets).widgets.at("Text1"), {100, 50, 50, 10}, "a column off the HUD takes no room");
+
+        widgets = kSummons;
+        for (auto &[name, item] : widgets)
+            item.isShowing = false;
+        checkRect(layOut(forest, widgets).boxes.at("table"), {100, 50, 0, 0}, "nothing showing takes no room");
+    }
+
+    void testTableContents()
+    {
+        std::printf("a table takes rows of any length and other items\n");
+
+        auto forest = summonsTable();
+        forest[2].children = {widget("Icon2"), nested("free"), widget("Text2")};
+        forest.push_back(make("free", LayoutMode::None, 0, 0, {widget("P"), widget("Q")}));
+        forest[0].children.insert(forest[0].children.begin(), widget("Title"));
+        auto widgets = kSummons;
+        widgets["Title"] = {0, 0, 200, 15};
+        widgets["P"] = {0, 0, 10, 20};
+        widgets["Q"] = {10, 0, 20, 20};
+
+        const auto result = layOut(forest, widgets);
+        checkRect(result.widgets.at("Title"), {100, 50, 200, 15}, "a widget on its own is not a column");
+        checkRect(result.widgets.at("Text1"), {130, 70, 50, 10}, "a shorter row uses the first columns");
+        checkRect(result.boxes.at("free"), {140, 95, 30, 20}, "a container is centered in its column");
+        checkRect(result.widgets.at("Q"), {150, 95, 20, 20}, "with its contents");
+        checkRect(result.widgets.at("Text2"), {190, 95, 30, 10}, "the third column follows the second");
+
+        widgets["Title"].width = 40;
+        forest[0].align = LayoutAlign::Center;
+        const auto centered = layOut(forest, widgets);
+        checkRect(centered.widgets.at("Title"), {140, 50, 40, 15}, "the alignment of the table places a widget on its own");
+        checkRect(centered.widgets.at("Icon1"), {104, 70, 12, 20}, "and leaves the columns where they are");
+        checkRect(centered.widgets.at("Text1"), {130, 70, 50, 10}, "with room for a text to align in");
+
+        Forest nestedTables = summonsTable();
+        nestedTables.push_back(make("outer", LayoutMode::Column, 100, 50, {nested("table"), widget("Below")}));
+        widgets["Below"] = {0, 0, 10, 10};
+        const auto inner = layOut(nestedTables, widgets);
+        checkRect(inner.widgets.at("Text2"), {130, 75, 50, 10}, "a table works inside a column");
+        checkRect(inner.widgets.at("Below"), {100, 95, 10, 10}, "which makes room for it");
+    }
+
     void testMeasureFailure()
     {
         std::printf("a widget that cannot be measured yet is reported\n");
@@ -411,6 +516,9 @@ int main()
     testFreeformPositionMarksItsBox();
     testReleaseKeepsContentInPlace();
     testSwitchingToFreeKeepsContentsInPlace();
+    testTableLinesUpColumns();
+    testTableHiddenItems();
+    testTableContents();
     testMeasureFailure();
 
     return report();

@@ -13,7 +13,8 @@ namespace InfoWidgets
     {
         None = 0,
         Row,
-        Column
+        Column,
+        Table
     };
 
     enum class LayoutAlign
@@ -54,6 +55,7 @@ namespace InfoWidgets
         LayoutMode layout{LayoutMode::None};
         LayoutAlign align{LayoutAlign::Center};
         float gap{kDefaultGap};
+        float columnGap{kDefaultGap};
         bool steadyWidth{false};
 
         float position[2]{0.0f, 0.0f};

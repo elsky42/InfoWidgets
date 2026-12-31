@@ -31,6 +31,18 @@ namespace InfoWidgets::LayoutEngine
             LayoutAlign anchorY{LayoutAlign::Start};
         };
 
+        struct Cell
+        {
+            YGNodeRef node{nullptr};
+            bool centered{false};
+        };
+
+        struct Table
+        {
+            std::vector<std::vector<Cell>> rows;
+            std::vector<ContainerChild> hidden;
+        };
+
         YGSize measureLeaf(YGNodeConstRef node, float, YGMeasureMode, float, YGMeasureMode)
         {
             auto *context = static_cast<MeasureContext *>(YGNodeGetContext(node));
@@ -94,10 +106,10 @@ namespace InfoWidgets::LayoutEngine
 
                 YGNodeCalculateLayout(_root, _screenWidth, _screenHeight, YGDirectionLTR);
 
-                constexpr int kMaxWrapPasses = 8;
-                for (int pass = 0; pass < kMaxWrapPasses && !_freeform.empty(); ++pass)
+                const std::size_t maxPasses = 2 * _containers.size() + 2;
+                for (std::size_t pass = 0; pass < maxPasses && !(_freeform.empty() && _tables.empty()); ++pass)
                 {
-                    bool changed = false;
+                    bool changed = sizeColumns();
                     for (const auto &container : _containers)
                         if (ContainerTree::isTopLevel(_containers, container))
                             changed |= shrinkWrap(container);
@@ -128,12 +140,12 @@ namespace InfoWidgets::LayoutEngine
                 _placements.emplace(node, placement);
             }
 
-            void attachWidget(const std::string &name, YGNodeRef parent, bool parentIsFlow, float scale,
-                              bool steadyWidth)
+            YGNodeRef attachWidget(const std::string &name, YGNodeRef parent, bool parentIsFlow, float scale,
+                                   bool steadyWidth)
             {
                 auto leaf = _lookup(name);
                 if (!leaf)
-                    return;
+                    return nullptr;
 
                 auto context = std::make_unique<MeasureContext>();
                 context->name = name;
@@ -148,22 +160,142 @@ namespace InfoWidgets::LayoutEngine
                     placeAbsolute(node, context->leaf.position, LayoutAlign::Start, LayoutAlign::Start);
                 YGNodeInsertChild(parent, node, YGNodeGetChildCount(parent));
                 _measures.push_back(std::move(context));
+                return node;
             }
 
-            bool showsAnything(const Container &container) const
+            bool hasAny(const ContainerChild &child, const std::function<bool(const Leaf &)> &wanted) const
             {
-                return std::any_of(container.children.begin(), container.children.end(), [&](const ContainerChild &child) {
-                    if (!child.isContainer)
-                        return _lookup(child.id).has_value();
-                    const auto *nested = ContainerTree::find(_containers, child.id);
-                    return nested && showsAnything(*nested);
-                });
+                if (!child.isContainer)
+                {
+                    const auto leaf = _lookup(child.id);
+                    return leaf && wanted(*leaf);
+                }
+                const auto *nested = ContainerTree::find(_containers, child.id);
+                return nested && std::any_of(nested->children.begin(), nested->children.end(),
+                                             [&](const ContainerChild &inner) { return hasAny(inner, wanted); });
             }
 
-            void attach(const Container &container, YGNodeRef parent, bool parentIsFlow)
+            bool isOnHud(const ContainerChild &child) const
+            {
+                return hasAny(child, [](const Leaf &) { return true; });
+            }
+
+            bool isShowing(const ContainerChild &child) const
+            {
+                return hasAny(child, [](const Leaf &leaf) { return leaf.isShowing; });
+            }
+
+            const Container *rowOf(const ContainerChild &child) const
+            {
+                const auto *nested = child.isContainer ? ContainerTree::find(_containers, child.id) : nullptr;
+                return nested && nested->layout == LayoutMode::Row ? nested : nullptr;
+            }
+
+            YGNodeRef attachChild(const ContainerChild &child, YGNodeRef parent, bool parentIsFlow, float scale,
+                                  bool steadyWidth)
+            {
+                if (!child.isContainer)
+                    return attachWidget(child.id, parent, parentIsFlow, scale, steadyWidth);
+                return isOnHud(child) ? attach(*ContainerTree::find(_containers, child.id), parent, parentIsFlow) : nullptr;
+            }
+
+            void attachRows(const Container &container, YGNodeRef node, float scale)
+            {
+                Table table;
+                std::vector<bool> usedColumns;
+                for (const auto &child : container.children)
+                {
+                    const auto *row = isShowing(child) ? rowOf(child) : nullptr;
+                    if (!row)
+                        continue;
+                    usedColumns.resize(std::max(usedColumns.size(), row->children.size()));
+                    for (std::size_t i = 0; i < row->children.size(); ++i)
+                        usedColumns[i] = usedColumns[i] || isOnHud(row->children[i]);
+                }
+
+                for (const auto &child : container.children)
+                {
+                    if (!isShowing(child))
+                        table.hidden.push_back(child);
+                    else if (const auto *row = rowOf(child))
+                        table.rows.push_back(attachRow(*row, node, usedColumns, container.columnGap * _screenHeight * scale));
+                    else
+                        attachChild(child, node, true, scale, container.steadyWidth);
+                }
+                _tables.emplace(node, std::move(table));
+            }
+
+            std::vector<Cell> attachRow(const Container &row, YGNodeRef parent, const std::vector<bool> &usedColumns,
+                                        float columnGap)
+            {
+                YGNodeRef node = YGNodeNewWithConfig(layoutConfig());
+                YGNodeStyleSetFlexDirection(node, YGFlexDirectionRow);
+                YGNodeStyleSetAlignItems(node, alignOf(row.align));
+                YGNodeStyleSetAlignSelf(node, YGAlignStretch);
+                YGNodeStyleSetGap(node, YGGutterAll, columnGap);
+                YGNodeInsertChild(parent, node, YGNodeGetChildCount(parent));
+                _boxes.emplace(node, row.id);
+
+                const float scale = ContainerTree::scaleOf(_containers, row);
+                std::vector<Cell> cells;
+                for (std::size_t i = 0; i < row.children.size(); ++i)
+                {
+                    if (!usedColumns[i])
+                        continue;
+                    const auto &child = row.children[i];
+                    Cell cell{attachChild(child, node, true, scale, row.steadyWidth), child.isContainer};
+                    if (!cell.node)
+                    {
+                        cell.node = YGNodeNewWithConfig(layoutConfig());
+                        YGNodeInsertChild(node, cell.node, YGNodeGetChildCount(node));
+                    }
+                    else if (!child.isContainer)
+                    {
+                        cell.centered = _lookup(child.id)->isIcon;
+                    }
+                    cells.push_back(cell);
+                }
+                return cells;
+            }
+
+            bool sizeColumns()
+            {
+                bool changed = false;
+                for (const auto &[node, table] : _tables)
+                {
+                    std::vector<float> widths;
+                    for (const auto &row : table.rows)
+                    {
+                        widths.resize(std::max(widths.size(), row.size()));
+                        for (std::size_t i = 0; i < row.size(); ++i)
+                            widths[i] = std::max(widths[i], YGNodeLayoutGetWidth(row[i].node));
+                    }
+
+                    for (const auto &row : table.rows)
+                        for (std::size_t i = 0; i < row.size(); ++i)
+                        {
+                            YGNodeRef cell = row[i].node;
+                            if (row[i].centered)
+                            {
+                                const float margin = (widths[i] - YGNodeLayoutGetWidth(cell)) / 2.0f;
+                                changed |= !isSettled(YGNodeStyleGetMargin(cell, YGEdgeHorizontal), margin);
+                                YGNodeStyleSetMargin(cell, YGEdgeHorizontal, margin);
+                            }
+                            else
+                            {
+                                changed |= !isSettled(YGNodeStyleGetMinWidth(cell), widths[i]);
+                                YGNodeStyleSetMinWidth(cell, widths[i]);
+                            }
+                        }
+                }
+                return changed;
+            }
+
+            YGNodeRef attach(const Container &container, YGNodeRef parent, bool parentIsFlow)
             {
                 const float scale = ContainerTree::scaleOf(_containers, container);
                 const bool isFlow = container.layout != LayoutMode::None;
+                const bool isTable = container.layout == LayoutMode::Table;
 
                 YGNodeRef node = YGNodeNewWithConfig(layoutConfig());
                 if (isFlow)
@@ -182,14 +314,13 @@ namespace InfoWidgets::LayoutEngine
                     placeAbsolute(node, container.position, container.anchorX, container.anchorY);
                 _boxes.emplace(node, container.id);
 
-                for (const auto &child : container.children)
-                {
-                    if (!child.isContainer)
-                        attachWidget(child.id, node, isFlow, scale, container.steadyWidth);
-                    else if (const auto *nested = ContainerTree::find(_containers, child.id); nested && showsAnything(*nested))
-                        attach(*nested, node, isFlow);
-                }
+                if (isTable)
+                    attachRows(container, node, scale);
+                else
+                    for (const auto &child : container.children)
+                        attachChild(child, node, isFlow, scale, container.steadyWidth);
                 YGNodeInsertChild(parent, node, YGNodeGetChildCount(parent));
+                return node;
             }
 
             static bool isSettled(YGValue current, float wanted)
@@ -256,6 +387,24 @@ namespace InfoWidgets::LayoutEngine
                 return changed || !settled;
             }
 
+            void collectHidden(const ContainerChild &child, float left, float top, Result &out) const
+            {
+                if (!child.isContainer)
+                {
+                    if (_lookup(child.id))
+                    {
+                        out.widgets[child.id] = LayoutRect{left, top, 0.0f, 0.0f};
+                        out.inkTops[child.id] = 0.0f;
+                    }
+                }
+                else if (const auto *nested = ContainerTree::find(_containers, child.id))
+                {
+                    out.boxes[child.id] = LayoutRect{left, top, 0.0f, 0.0f};
+                    for (const auto &inner : nested->children)
+                        collectHidden(inner, left, top, out);
+                }
+            }
+
             void collect(YGNodeRef node, float parentLeft, float parentTop, Result &out) const
             {
                 const float left = parentLeft + YGNodeLayoutGetLeft(node);
@@ -270,6 +419,9 @@ namespace InfoWidgets::LayoutEngine
                 }
                 if (const auto box = _boxes.find(node); box != _boxes.end())
                     out.boxes[box->second] = rect;
+                if (const auto table = _tables.find(node); table != _tables.end())
+                    for (const auto &child : table->second.hidden)
+                        collectHidden(child, left, top, out);
 
                 for (std::size_t i = 0; i < YGNodeGetChildCount(node); ++i)
                     collect(YGNodeGetChild(node, i), left, top, out);
@@ -284,6 +436,7 @@ namespace InfoWidgets::LayoutEngine
             std::unordered_map<YGNodeRef, Placement> _placements;
             std::unordered_map<YGNodeRef, std::string> _boxes;
             std::unordered_map<std::string, YGNodeRef> _freeform;
+            std::unordered_map<YGNodeRef, Table> _tables;
             WidgetGeometry::RectsByName _contents;
         };
     }

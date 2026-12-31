@@ -14,6 +14,8 @@ namespace InfoWidgets::LayoutEngine
     {
         float position[2]{0.0f, 0.0f};
         std::function<std::optional<WidgetMetrics>(float scale, bool steadyWidth)> measure;
+        bool isIcon{false};
+        bool isShowing{true};
     };
 
     using LeafLookup = std::function<std::optional<Leaf>(const std::string &widgetName)>;

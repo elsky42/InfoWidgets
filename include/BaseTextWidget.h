@@ -99,6 +99,7 @@ namespace InfoWidgets
         bool isEnabled() const override { return _enabled; }
         void setEnabled(bool enabled) override { _enabled = enabled; }
         bool isOnlyInCombat() const override { return _onlyInCombat; }
+        bool isShowing() const override { return !_text.empty() && PollingMixin::shouldRun(); }
         void setBaseSize(float size) override { _size = size; }
         void setBasePosition(const ImGuiMCP::ImVec2 &position) override { _position = position; }
 
