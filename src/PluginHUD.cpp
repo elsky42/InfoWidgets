@@ -15,6 +15,7 @@
 #include "FlatRegenCache.h"
 #include "FoodWidget.h"
 #include "GeneralConfig.h"
+#include "IconsFontAwesome6.h"
 #include "LightWidget.h"
 #include "HealthRegenWidget.h"
 #include "MagickaRegenWidget.h"
@@ -29,6 +30,7 @@
 #include "SpellCostWidget.h"
 #include "SpellPowerWidget.h"
 #include "StaminaRegenWidget.h"
+#include "SummonsWidget.h"
 #include "TimeOfDayWidget.h"
 #include "ToxicityWidget.h"
 #include "VampireStageWidget.h"
@@ -106,6 +108,16 @@ namespace InfoWidgets::PluginHUD
     static OffHandStaminaCostTextWidget offHandStaminaCostTextWidget;
     static MainHandMagickaCostTextWidget mainHandMagickaCostTextWidget;
     static OffHandMagickaCostTextWidget offHandMagickaCostTextWidget;
+    static SummonsTextWidget undeadSummonsTextWidget{"UndeadSummonsTextWidget", SummonType::Undead};
+    static SummonsIconWidget undeadSummonsIconWidget{"UndeadSummonsIconWidget", SummonType::Undead, ICON_FA_SKULL};
+    static SummonsTextWidget daedraSummonsTextWidget{"DaedraSummonsTextWidget", SummonType::Daedra};
+    static SummonsIconWidget daedraSummonsIconWidget{"DaedraSummonsIconWidget", SummonType::Daedra, ICON_FA_DUNGEON};
+    static SummonsTextWidget spiritSummonsTextWidget{"SpiritSummonsTextWidget", SummonType::Spirit};
+    static SummonsIconWidget spiritSummonsIconWidget{"SpiritSummonsIconWidget", SummonType::Spirit, ICON_FA_GHOST};
+    static SummonsTextWidget illusionSummonsTextWidget{"IllusionSummonsTextWidget", SummonType::Illusion};
+    static SummonsIconWidget illusionSummonsIconWidget{"IllusionSummonsIconWidget", SummonType::Illusion, ICON_FA_MASK};
+    static SummonsTextWidget totalSummonsTextWidget{"TotalSummonsTextWidget", std::nullopt};
+    static SummonsIconWidget totalSummonsIconWidget{"TotalSummonsIconWidget", std::nullopt, ICON_FA_LAYER_GROUP};
 
     static std::vector<Widget *> widgets = {
         &noiseTextWidget,
@@ -168,7 +180,17 @@ namespace InfoWidgets::PluginHUD
         &mainHandStaminaCostTextWidget,
         &offHandStaminaCostTextWidget,
         &mainHandMagickaCostTextWidget,
-        &offHandMagickaCostTextWidget};
+        &offHandMagickaCostTextWidget,
+        &undeadSummonsTextWidget,
+        &undeadSummonsIconWidget,
+        &daedraSummonsTextWidget,
+        &daedraSummonsIconWidget,
+        &spiritSummonsTextWidget,
+        &spiritSummonsIconWidget,
+        &illusionSummonsTextWidget,
+        &illusionSummonsIconWidget,
+        &totalSummonsTextWidget,
+        &totalSummonsIconWidget};
 
     static bool saveConfig()
     {
