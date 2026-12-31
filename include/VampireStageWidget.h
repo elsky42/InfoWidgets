@@ -29,6 +29,7 @@ namespace InfoWidgets
     class VampireStageTextWidget : public TextWidget, public VampireStageMixin
     {
     public:
+        std::string layoutSample() const override { return "0"; }
         std::string widgetConfigName() override;
         void update() override;
     };

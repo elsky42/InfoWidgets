@@ -2,6 +2,6 @@
 
 namespace InfoWidgets::PluginHUD
 {
-    void LoadConfig();
+    bool LoadConfig();
     void OnDataLoaded();
 }

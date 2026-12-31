@@ -24,11 +24,12 @@ namespace InfoWidgets
 
         void configure(const toml::table &root) override;
         void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
+        bool renderAppearanceConfig() override;
         void update() override;
         std::optional<float> getRemainingSeconds();
 
     protected:
+        bool hasStatusColors() const override { return true; }
         ImGuiMCP::ImVec4 _imbuedFoodColor{0.25f, 0.88f, 0.82f, 1.0f};
         bool _unavailable{false};
 
@@ -50,6 +51,7 @@ namespace InfoWidgets
         float lowThreshold() override;
         float criticalThreshold() override;
         float imbuedFoodDurationThreshold();
+        bool renderAppearanceConfig() override;
         void update() override;
     };
 

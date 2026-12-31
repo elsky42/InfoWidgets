@@ -2,6 +2,8 @@
 
 #include "D3DRenderer.h"
 #include "GeneralConfig.h"
+#include "ConfigUi.h"
+#include "OutlineStyle.h"
 
 namespace InfoWidgets
 {
@@ -89,6 +91,7 @@ namespace InfoWidgets
         _toggleKey.store(root.at_path("General.toggleKey").value_or(0u));
         _textFontPath = root.at_path("General.textFont").value_or(std::string{});
         D3DRenderer::SetTextFontPath(_textFontPath);
+        outlineStyle() = OutlineStyle::read(root);
     }
 
     void GeneralConfig::saveConfig(toml::table &root)
@@ -99,6 +102,7 @@ namespace InfoWidgets
         auto &sec = *root.get_as<toml::table>(s);
         sec.insert_or_assign("toggleKey", _toggleKey.load());
         sec.insert_or_assign("textFont", _textFontPath);
+        outlineStyle().write(root);
     }
 
     bool GeneralConfig::renderConfig(toml::table & /*root*/)
@@ -136,7 +140,6 @@ namespace InfoWidgets
             if (ImGuiMCP::ImGui::Button(buttonLabel.c_str()))
             {
                 _capturingKey.store(true);
-                changed = true;
             }
             ImGuiMCP::ImGui::SameLine();
             if (ImGuiMCP::ImGui::Button("Clear"))
@@ -176,6 +179,11 @@ namespace InfoWidgets
             }
             ImGuiMCP::ImGui::EndCombo();
         }
+
+        ConfigUi::section("Outline of all text and icons");
+        changed |= ConfigUi::color("Color", outlineStyle().color);
+        ConfigUi::label("Size");
+        changed |= ImGuiMCP::ImGui::DragInt("##outlineSize", &outlineStyle().size, 0.1f, 0, 8, "%d px");
 
         return changed;
     }

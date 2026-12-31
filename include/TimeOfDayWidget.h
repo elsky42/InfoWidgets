@@ -7,6 +7,7 @@ namespace InfoWidgets
     class TimeOfDayTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "23:59"; }
         std::string widgetConfigName() override;
         void update() override;
     };
@@ -18,7 +19,7 @@ namespace InfoWidgets
         std::string widgetConfigName() override;
         void configure(const toml::table &root) override;
         void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
+        bool renderAppearanceConfig() override;
         void update() override;
 
     protected:

@@ -2,7 +2,7 @@
 
 #include <optional>
 
-#include "BaseTextWidget.h"
+#include "PairedWidget.h"
 
 namespace InfoWidgets
 {
@@ -18,21 +18,19 @@ namespace InfoWidgets
     {
     protected:
         void applyChargeColor(std::optional<ImGuiMCP::ImVec4> &valueColor, float remaining, float total);
-        void configureChargeColors(const toml::table &root, const std::string &section);
-        void saveChargeColors(toml::table &root, const std::string &section);
-        bool renderChargeColors();
+        void loadSettings(const toml::table &root, const std::string &section);
+        void saveSettings(toml::table &root, const std::string &section);
+        bool renderSettings();
 
         ImGuiMCP::ImVec4 _fullColor{1.0f, 1.0f, 1.0f, 1.0f};
         ImGuiMCP::ImVec4 _lowColor{1.0f, 0.85f, 0.0f, 1.0f};
         ImGuiMCP::ImVec4 _emptyColor{0.9f, 0.1f, 0.1f, 1.0f};
     };
 
-    class ChargeTextWidget : public TextWidget, public ChargeMixin
+    class ChargeTextWidget : public PairedWidget<TextWidget, ChargeMixin>
     {
     public:
-        void configure(const toml::table &root) override;
-        void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
+        std::string layoutSample() const override { return "0000 / 0000"; }
         void update() override;
 
     protected:
@@ -54,13 +52,10 @@ namespace InfoWidgets
         std::string widgetConfigName() override;
     };
 
-    class ChargeIconWidget : public IconWidget, public ChargeMixin
+    class ChargeIconWidget : public PairedWidget<IconWidget, ChargeMixin>
     {
     public:
         ChargeIconWidget();
-        void configure(const toml::table &root) override;
-        void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
         void update() override;
 
     protected:

@@ -7,25 +7,6 @@ namespace InfoWidgets
 
     std::string NoiseTextWidget::widgetConfigName() { return "NoiseTextWidget"; }
 
-    void NoiseTextWidget::configure(const toml::table &root)
-    {
-        TextWidget::configure(root);
-        configureLevelColors(root, widgetConfigName());
-    }
-
-    void NoiseTextWidget::saveConfig(toml::table &root)
-    {
-        TextWidget::saveConfig(root);
-        saveLevelColors(root, widgetConfigName());
-    }
-
-    bool NoiseTextWidget::renderConfig(toml::table &root)
-    {
-        bool changed = TextWidget::renderConfig(root);
-        changed |= renderLevelColors();
-        return changed;
-    }
-
     void NoiseTextWidget::update()
     {
         auto *player = RE::PlayerCharacter::GetSingleton();
@@ -41,25 +22,6 @@ namespace InfoWidgets
     }
 
     std::string NoiseIconWidget::widgetConfigName() { return "NoiseIconWidget"; }
-
-    void NoiseIconWidget::configure(const toml::table &root)
-    {
-        IconWidget::configure(root);
-        configureLevelColors(root, widgetConfigName());
-    }
-
-    void NoiseIconWidget::saveConfig(toml::table &root)
-    {
-        IconWidget::saveConfig(root);
-        saveLevelColors(root, widgetConfigName());
-    }
-
-    bool NoiseIconWidget::renderConfig(toml::table &root)
-    {
-        bool changed = IconWidget::renderConfig(root);
-        changed |= renderLevelColors();
-        return changed;
-    }
 
     void NoiseIconWidget::update()
     {

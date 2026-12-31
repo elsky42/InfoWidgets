@@ -8,6 +8,7 @@ namespace InfoWidgets
     class SpellPowerTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "000%"; }
         std::string widgetConfigName() override;
         void update() override;
     };

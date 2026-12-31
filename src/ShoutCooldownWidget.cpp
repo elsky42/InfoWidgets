@@ -2,6 +2,7 @@
 #include <format>
 
 #include "IconsFontAwesome6.h"
+#include "ConfigUi.h"
 
 #include "ShoutCooldownWidget.h"
 
@@ -26,14 +27,16 @@ namespace InfoWidgets
             valueColor = std::nullopt;
     }
 
-    void ShoutCooldownMixin::configureCooldownColors(const toml::table &root, const std::string &section)
+    void ShoutCooldownMixin::loadSettings(const toml::table &root, const std::string &section)
     {
         _highCooldownColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".highCooldownColor"), _highCooldownColor);
         _mediumCooldownColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".mediumCooldownColor"), _mediumCooldownColor);
         _lowCooldownColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".lowCooldownColor"), _lowCooldownColor);
+        _hideWhenReady = root.at_path(section + ".hideWhenReady").value_or(_hideWhenReady);
+        _requireShoutSelected = root.at_path(section + ".requireShoutSelected").value_or(_requireShoutSelected);
     }
 
-    void ShoutCooldownMixin::saveCooldownColors(toml::table &root, const std::string &section)
+    void ShoutCooldownMixin::saveSettings(toml::table &root, const std::string &section)
     {
         auto &sec = *root.get_as<toml::table>(section);
         if (!sec.contains("highCooldownColor"))
@@ -45,29 +48,18 @@ namespace InfoWidgets
         ColorConfig::saveColorToConfig(_highCooldownColor, *sec.get_as<toml::table>("highCooldownColor"));
         ColorConfig::saveColorToConfig(_mediumCooldownColor, *sec.get_as<toml::table>("mediumCooldownColor"));
         ColorConfig::saveColorToConfig(_lowCooldownColor, *sec.get_as<toml::table>("lowCooldownColor"));
+        sec.insert_or_assign("hideWhenReady", _hideWhenReady);
+        sec.insert_or_assign("requireShoutSelected", _requireShoutSelected);
     }
 
-    bool ShoutCooldownMixin::renderCooldownColors()
+    bool ShoutCooldownMixin::renderSettings()
     {
-        bool changed = ImGuiMCP::ImGui::ColorEdit4("High Cooldown Color (> 10s)", &_highCooldownColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Medium Cooldown Color (5-10s)", &_mediumCooldownColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Low Cooldown Color (< 5s)", &_lowCooldownColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
+        bool changed = ConfigUi::checkbox("Hide when ready", &_hideWhenReady);
+        changed |= ConfigUi::checkbox("Only with a shout selected", &_requireShoutSelected);
+        changed |= ConfigUi::color("Over 10 s", &_highCooldownColor.x);
+        changed |= ConfigUi::color("5 to 10 s", &_mediumCooldownColor.x);
+        changed |= ConfigUi::color("Under 5 s", &_lowCooldownColor.x);
         return changed;
-    }
-
-    void ShoutCooldownMixin::configureHideWhenReady(const toml::table &root, const std::string &section)
-    {
-        _hideWhenReady = root.at_path(section + ".hideWhenReady").value_or(_hideWhenReady);
-    }
-
-    void ShoutCooldownMixin::saveHideWhenReady(toml::table &root, const std::string &section)
-    {
-        root.get_as<toml::table>(section)->insert_or_assign("hideWhenReady", _hideWhenReady);
-    }
-
-    bool ShoutCooldownMixin::renderHideWhenReady()
-    {
-        return ImGuiMCP::ImGui::Checkbox("Hide When Ready", &_hideWhenReady);
     }
 
     bool ShoutCooldownMixin::isShoutSelected() const
@@ -79,47 +71,7 @@ namespace InfoWidgets
         return selectedPower && selectedPower->As<RE::TESShout>() != nullptr;
     }
 
-    void ShoutCooldownMixin::configureRequireShoutSelected(const toml::table &root, const std::string &section)
-    {
-        _requireShoutSelected = root.at_path(section + ".requireShoutSelected").value_or(_requireShoutSelected);
-    }
-
-    void ShoutCooldownMixin::saveRequireShoutSelected(toml::table &root, const std::string &section)
-    {
-        root.get_as<toml::table>(section)->insert_or_assign("requireShoutSelected", _requireShoutSelected);
-    }
-
-    bool ShoutCooldownMixin::renderRequireShoutSelected()
-    {
-        return ImGuiMCP::ImGui::Checkbox("Only Show When Shout Selected", &_requireShoutSelected);
-    }
-
     std::string ShoutCooldownTextWidget::widgetConfigName() { return "ShoutCooldownTextWidget"; }
-
-    void ShoutCooldownTextWidget::configure(const toml::table &root)
-    {
-        TextWidget::configure(root);
-        configureCooldownColors(root, widgetConfigName());
-        configureHideWhenReady(root, widgetConfigName());
-        configureRequireShoutSelected(root, widgetConfigName());
-    }
-
-    void ShoutCooldownTextWidget::saveConfig(toml::table &root)
-    {
-        TextWidget::saveConfig(root);
-        saveCooldownColors(root, widgetConfigName());
-        saveHideWhenReady(root, widgetConfigName());
-        saveRequireShoutSelected(root, widgetConfigName());
-    }
-
-    bool ShoutCooldownTextWidget::renderConfig(toml::table &root)
-    {
-        bool changed = TextWidget::renderConfig(root);
-        changed |= renderCooldownColors();
-        changed |= renderHideWhenReady();
-        changed |= renderRequireShoutSelected();
-        return changed;
-    }
 
     void ShoutCooldownTextWidget::update()
     {
@@ -141,31 +93,6 @@ namespace InfoWidgets
     }
 
     std::string ShoutCooldownIconWidget::widgetConfigName() { return "ShoutCooldownIconWidget"; }
-
-    void ShoutCooldownIconWidget::configure(const toml::table &root)
-    {
-        IconWidget::configure(root);
-        configureCooldownColors(root, widgetConfigName());
-        configureHideWhenReady(root, widgetConfigName());
-        configureRequireShoutSelected(root, widgetConfigName());
-    }
-
-    void ShoutCooldownIconWidget::saveConfig(toml::table &root)
-    {
-        IconWidget::saveConfig(root);
-        saveCooldownColors(root, widgetConfigName());
-        saveHideWhenReady(root, widgetConfigName());
-        saveRequireShoutSelected(root, widgetConfigName());
-    }
-
-    bool ShoutCooldownIconWidget::renderConfig(toml::table &root)
-    {
-        bool changed = IconWidget::renderConfig(root);
-        changed |= renderCooldownColors();
-        changed |= renderHideWhenReady();
-        changed |= renderRequireShoutSelected();
-        return changed;
-    }
 
     void ShoutCooldownIconWidget::update()
     {

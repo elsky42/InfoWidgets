@@ -1,32 +1,27 @@
 #pragma once
 
-#include "BaseTextWidget.h"
+#include "PairedWidget.h"
 #include "LevelColorMixin.h"
 
 namespace InfoWidgets
 {
     float GetPlayerLightLevel();
 
-    class LightTextWidget final : public TextWidget, public LevelColorMixin
+    class LightTextWidget final : public PairedWidget<TextWidget, LevelColorMixin>
     {
     public:
+        std::string layoutSample() const override { return "000"; }
         std::string widgetConfigName() override;
-        void configure(const toml::table &root) override;
-        void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
         void update() override;
 
     protected:
         float pollingIntervalSeconds() const override { return 0.25f; }
     };
 
-    class LightIconWidget final : public IconWidget, public LevelColorMixin
+    class LightIconWidget final : public PairedWidget<IconWidget, LevelColorMixin>
     {
     public:
         std::string widgetConfigName() override;
-        void configure(const toml::table &root) override;
-        void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
         void update() override;
 
     protected:

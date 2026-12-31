@@ -1,4 +1,5 @@
 #include "LevelColorMixin.h"
+#include "ConfigUi.h"
 
 namespace InfoWidgets
 {
@@ -14,14 +15,14 @@ namespace InfoWidgets
             valueColor = _highColor;
     }
 
-    void LevelColorMixin::configureLevelColors(const toml::table &root, const std::string &section)
+    void LevelColorMixin::loadSettings(const toml::table &root, const std::string &section)
     {
         _lowColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".lowColor"), _lowColor);
         _mediumColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".mediumColor"), _mediumColor);
         _highColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".highColor"), _highColor);
     }
 
-    void LevelColorMixin::saveLevelColors(toml::table &root, const std::string &section)
+    void LevelColorMixin::saveSettings(toml::table &root, const std::string &section)
     {
         auto &sec = *root.get_as<toml::table>(section);
         if (!sec.contains("lowColor"))
@@ -35,11 +36,11 @@ namespace InfoWidgets
         ColorConfig::saveColorToConfig(_highColor, *sec.get_as<toml::table>("highColor"));
     }
 
-    bool LevelColorMixin::renderLevelColors()
+    bool LevelColorMixin::renderSettings()
     {
-        bool changed = ImGuiMCP::ImGui::ColorEdit4("Low Color", &_lowColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Medium Color", &_mediumColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("High Color", &_highColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
+        bool changed = ConfigUi::color("1 to 25", &_lowColor.x);
+        changed |= ConfigUi::color("26 to 50", &_mediumColor.x);
+        changed |= ConfigUi::color("Above 50", &_highColor.x);
         return changed;
     }
 }

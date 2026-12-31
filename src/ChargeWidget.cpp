@@ -2,6 +2,7 @@
 #include <format>
 
 #include "IconsFontAwesome6.h"
+#include "ConfigUi.h"
 
 #include "ChargeWidget.h"
 
@@ -68,14 +69,14 @@ namespace InfoWidgets
             valueColor = _fullColor;
     }
 
-    void ChargeMixin::configureChargeColors(const toml::table &root, const std::string &section)
+    void ChargeMixin::loadSettings(const toml::table &root, const std::string &section)
     {
         _fullColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".fullColor"), _fullColor);
         _lowColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".lowColor"), _lowColor);
         _emptyColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".emptyColor"), _emptyColor);
     }
 
-    void ChargeMixin::saveChargeColors(toml::table &root, const std::string &section)
+    void ChargeMixin::saveSettings(toml::table &root, const std::string &section)
     {
         auto &sec = *root.get_as<toml::table>(section);
         if (!sec.contains("fullColor"))
@@ -89,30 +90,11 @@ namespace InfoWidgets
         ColorConfig::saveColorToConfig(_emptyColor, *sec.get_as<toml::table>("emptyColor"));
     }
 
-    bool ChargeMixin::renderChargeColors()
+    bool ChargeMixin::renderSettings()
     {
-        bool changed = ImGuiMCP::ImGui::ColorEdit4("Full Color", &_fullColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Low Color", &_lowColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Empty Color", &_emptyColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        return changed;
-    }
-
-    void ChargeTextWidget::configure(const toml::table &root)
-    {
-        TextWidget::configure(root);
-        configureChargeColors(root, widgetConfigName());
-    }
-
-    void ChargeTextWidget::saveConfig(toml::table &root)
-    {
-        TextWidget::saveConfig(root);
-        saveChargeColors(root, widgetConfigName());
-    }
-
-    bool ChargeTextWidget::renderConfig(toml::table &root)
-    {
-        bool changed = TextWidget::renderConfig(root);
-        changed |= renderChargeColors();
+        bool changed = ConfigUi::color("Above 33 %", &_fullColor.x);
+        changed |= ConfigUi::color("33 % or less", &_lowColor.x);
+        changed |= ConfigUi::color("Empty", &_emptyColor.x);
         return changed;
     }
 
@@ -140,25 +122,6 @@ namespace InfoWidgets
     ChargeIconWidget::ChargeIconWidget()
     {
         _icon = _defaultIcon = ICON_FA_WAND_SPARKLES;
-    }
-
-    void ChargeIconWidget::configure(const toml::table &root)
-    {
-        IconWidget::configure(root);
-        configureChargeColors(root, widgetConfigName());
-    }
-
-    void ChargeIconWidget::saveConfig(toml::table &root)
-    {
-        IconWidget::saveConfig(root);
-        saveChargeColors(root, widgetConfigName());
-    }
-
-    bool ChargeIconWidget::renderConfig(toml::table &root)
-    {
-        bool changed = IconWidget::renderConfig(root);
-        changed |= renderChargeColors();
-        return changed;
     }
 
     void ChargeIconWidget::update()

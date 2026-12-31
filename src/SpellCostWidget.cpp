@@ -1,6 +1,7 @@
 #include <format>
 
 #include "SpellCostWidget.h"
+#include "ConfigUi.h"
 #include "PerkEntryPointExtenderAPI.h"
 
 namespace InfoWidgets
@@ -73,7 +74,7 @@ namespace InfoWidgets
 
     bool SpellCostMixin::renderHideWhenZero()
     {
-        return ImGuiMCP::ImGui::Checkbox("Hide When Zero", &_hideWhenZero);
+        return ConfigUi::checkbox("Hide when zero", &_hideWhenZero);
     }
 
     void SpellCostMixin::configureCannotCastColor(const toml::table &root, const std::string &section)
@@ -91,7 +92,7 @@ namespace InfoWidgets
 
     bool SpellCostMixin::renderCannotCastColor()
     {
-        return ImGuiMCP::ImGui::ColorEdit4("Cannot Cast Color", &_cannotCastColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
+        return ConfigUi::color("Cannot cast color", &_cannotCastColor.x);
     }
 
     void SpellCostTextWidget::configure(const toml::table &root)
@@ -108,11 +109,17 @@ namespace InfoWidgets
         saveCannotCastColor(root, widgetConfigName());
     }
 
-    bool SpellCostTextWidget::renderConfig(toml::table &root)
+    bool SpellCostTextWidget::renderAppearanceConfig()
     {
-        bool changed = TextWidget::renderConfig(root);
-        changed |= renderHideWhenZero();
+        bool changed = TextWidget::renderAppearanceConfig();
         changed |= renderCannotCastColor();
+        return changed;
+    }
+
+    bool SpellCostTextWidget::renderVisibilityConfig()
+    {
+        bool changed = false;
+        changed |= renderHideWhenZero();
         return changed;
     }
 

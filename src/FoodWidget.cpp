@@ -1,6 +1,9 @@
+#include <format>
+
 #include <optional>
 #include <toml++/toml.hpp>
 #include "IconsFontAwesome6.h"
+#include "ConfigUi.h"
 
 #include "ColorConfig.h"
 #include "FoodWidget.h"
@@ -38,13 +41,19 @@ namespace InfoWidgets
         ColorConfig::saveColorToConfig(_imbuedFoodColor, *section.get_as<toml::table>("imbuedFoodColor"));
     }
 
-    bool FoodNeedWidget::renderConfig(toml::table &root)
+    bool FoodNeedWidget::renderAppearanceConfig()
     {
-        bool changed = TextWidget::renderConfig(root);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Low Color", &_lowColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Critical Color", &_criticalColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("None Color", &_noneColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Imbued Food Color", &_imbuedFoodColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
+        bool changed = TextWidget::renderAppearanceConfig();
+        changed |= ConfigUi::color(std::format("Under {:.0f} min", lowThreshold() / oneMinute).c_str(), &_lowColor.x);
+        changed |= ConfigUi::color(std::format("Under {:.0f} min", criticalThreshold() / oneMinute).c_str(), &_criticalColor.x);
+        changed |= ConfigUi::color("No effect active", &_noneColor.x);
+        return changed;
+    }
+
+    bool MainCourseTextWidget::renderAppearanceConfig()
+    {
+        bool changed = FoodNeedWidget::renderAppearanceConfig();
+        changed |= ConfigUi::color("Imbued food", &_imbuedFoodColor.x);
         return changed;
     }
 
@@ -74,7 +83,7 @@ namespace InfoWidgets
             else if (*remaining <= lowThreshold())
                 _valueColor = _lowColor;
             else
-                _valueColor = _color;
+                _valueColor = std::nullopt;
         }
         else
         {

@@ -1,4 +1,5 @@
 #include "IconsFontAwesome6.h"
+#include "ConfigUi.h"
 
 #include "SleepWidget.h"
 
@@ -47,16 +48,22 @@ namespace InfoWidgets
         sec.insert_or_assign("hideWhenWerewolf", _hideWhenWerewolf);
     }
 
-    bool SleepIconWidget::renderConfig(toml::table &root)
+    bool SleepIconWidget::renderAppearanceConfig()
     {
-        bool changed = IconWidget::renderConfig(root);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Not Rested Color", &_notRestedColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Rested Color", &_restedColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Well Rested Color", &_wellRestedColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Lover's Comfort Color", &_loversComfortColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Werewolf Color", &_werewolfColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::Checkbox("Hide When Well Rested", &_hideWhenWellRested);
-        changed |= ImGuiMCP::ImGui::Checkbox("Hide When Werewolf", &_hideWhenWerewolf);
+        bool changed = IconWidget::renderAppearanceConfig();
+        changed |= ConfigUi::color("Not rested color", &_notRestedColor.x);
+        changed |= ConfigUi::color("Rested color", &_restedColor.x);
+        changed |= ConfigUi::color("Well rested color", &_wellRestedColor.x);
+        changed |= ConfigUi::color("Lover's Comfort color", &_loversComfortColor.x);
+        changed |= ConfigUi::color("Werewolf color", &_werewolfColor.x);
+        return changed;
+    }
+
+    bool SleepIconWidget::renderVisibilityConfig()
+    {
+        bool changed = false;
+        changed |= ConfigUi::checkbox("Hide when well rested", &_hideWhenWellRested);
+        changed |= ConfigUi::checkbox("Hide when werewolf", &_hideWhenWerewolf);
         return changed;
     }
 

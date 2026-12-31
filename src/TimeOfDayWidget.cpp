@@ -1,6 +1,7 @@
 #include <format>
 
 #include "IconsFontAwesome6.h"
+#include "ConfigUi.h"
 
 #include "TimeOfDayWidget.h"
 
@@ -48,11 +49,11 @@ namespace InfoWidgets
         ColorConfig::saveColorToConfig(_nightColor, *sec.get_as<toml::table>("nightColor"));
     }
 
-    bool TimeOfDayIconWidget::renderConfig(toml::table &root)
+    bool TimeOfDayIconWidget::renderAppearanceConfig()
     {
-        bool changed = IconWidget::renderConfig(root);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Day Color", &_dayColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Night Color", &_nightColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
+        bool changed = IconWidget::renderAppearanceConfig();
+        changed |= ConfigUi::color("Day color", &_dayColor.x);
+        changed |= ConfigUi::color("Night color", &_nightColor.x);
         return changed;
     }
 

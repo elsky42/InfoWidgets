@@ -1,28 +1,23 @@
 #pragma once
 
-#include "BaseTextWidget.h"
+#include "PairedWidget.h"
 #include "LevelColorMixin.h"
 
 namespace InfoWidgets
 {
 
-    class NoiseTextWidget final : public TextWidget, public LevelColorMixin
+    class NoiseTextWidget final : public PairedWidget<TextWidget, LevelColorMixin>
     {
     public:
+        std::string layoutSample() const override { return "100"; }
         std::string widgetConfigName() override;
-        void configure(const toml::table &root) override;
-        void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
         void update() override;
     };
 
-    class NoiseIconWidget final : public IconWidget, public LevelColorMixin
+    class NoiseIconWidget final : public PairedWidget<IconWidget, LevelColorMixin>
     {
     public:
         std::string widgetConfigName() override;
-        void configure(const toml::table &root) override;
-        void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
         void update() override;
 
     protected:

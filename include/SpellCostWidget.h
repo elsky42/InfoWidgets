@@ -29,9 +29,12 @@ namespace InfoWidgets
     class SpellCostTextWidget : public TextWidget, public SpellCostMixin
     {
     public:
+        std::string layoutSample() const override { return "000"; }
+        bool hasStatusColors() const override { return true; }
         void configure(const toml::table &root) override;
         void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
+        bool renderAppearanceConfig() override;
+        bool renderVisibilityConfig() override;
         void update() override;
 
     protected:

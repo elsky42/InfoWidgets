@@ -1,26 +1,86 @@
 #pragma once
 
+#include <cctype>
 #include <optional>
+#include <utility>
+#include <string_view>
 
 #include <PCH.h>
 #include "ColorConfig.h"
+#include "ConfigUi.h"
 #include "D3DRenderer.h"
 #include "DrawUtils.h"
+#include "WidgetContainer.h"
+#include "WidgetGeometry.h"
 
 
 namespace InfoWidgets
 {
+    struct GroupModifiers
+    {
+        std::optional<ImGuiMCP::ImVec2> position{std::nullopt};
+        float laidOutWidth{0.0f};
+        float sizeScale{1.0f};
+        std::optional<ImGuiMCP::ImVec4> color{std::nullopt};
+    };
+
+    namespace WidgetNames
+    {
+        inline std::string prettify(std::string name)
+        {
+            constexpr std::string_view suffix = "Widget";
+            if (name.size() > suffix.size() && name.ends_with(suffix))
+                name.erase(name.size() - suffix.size());
+
+            std::string out;
+            out.reserve(name.size() + 8);
+            for (std::size_t i = 0; i < name.size(); ++i)
+            {
+                const bool upper = std::isupper(static_cast<unsigned char>(name[i])) != 0;
+                const bool prevLower = i > 0 && std::islower(static_cast<unsigned char>(name[i - 1])) != 0;
+                if (upper && prevLower)
+                    out.push_back(' ');
+                out.push_back(name[i]);
+            }
+            return out;
+        }
+
+    }
+
     class Widget
     {
     public:
         virtual void configure(const toml::table &root) = 0;
-        virtual bool renderConfig(toml::table &root) = 0;
+        virtual bool renderConfig(ConfigContext &context) = 0;
         virtual std::string widgetConfigName() = 0;
         virtual void saveConfig(toml::table &root) = 0;
         virtual void updateAndRender(float deltaTime) = 0;
-        virtual void renderConfigOverlay() {}
-        virtual float widgetSize() const { return 0.0f; }
+        virtual void renderConfigOverlay() = 0;
+        virtual float widgetSize() const = 0;
         virtual void disable() {}
+        virtual bool isEnabled() const = 0;
+        virtual void setEnabled(bool enabled) = 0;
+        virtual bool isOnlyInCombat() const = 0;
+        virtual void setBaseSize(float size) = 0;
+        virtual void setBasePosition(const ImGuiMCP::ImVec2 &position) = 0;
+
+        virtual std::string displayName() { return WidgetNames::prettify(widgetConfigName()); }
+        virtual void applyGroupModifiers(const GroupModifiers &mods) = 0;
+        virtual ImGuiMCP::ImVec2 basePosition() const = 0;
+        virtual float baseSize() const = 0;
+        virtual void bakeLayout() = 0;
+        virtual void setPartner(Widget *partner) = 0;
+        virtual Widget *partner() const = 0;
+        virtual void shareWithPartner() = 0;
+        virtual void loadShared(const toml::table &, const std::string & /*section*/) {}
+        virtual void saveShared(toml::table &, const std::string & /*section*/) {}
+        virtual bool isIcon() const { return false; }
+        // Widest rendering this widget can produce, used to hold its slot in a
+        // layout while it is hidden or showing a shorter value.
+        virtual std::string layoutSample() const { return {}; }
+        virtual std::optional<WidgetMetrics> measureForLayout(float atSize, bool steadyWidth) = 0;
+        virtual float layoutSampleWidth(float atSize) = 0;
+        virtual std::optional<LayoutRect> drawnRect() = 0;
     };
 
     // ---- Pure mixins (no Widget base – no diamond) ----
@@ -49,9 +109,7 @@ namespace InfoWidgets
 
         bool renderConfig()
         {
-            bool changed = ImGuiMCP::ImGui::Checkbox("Enabled", &_enabled);
-            changed |= ImGuiMCP::ImGui::Checkbox("Only In Combat", &_onlyInCombat);
-            return changed;
+            return ConfigUi::checkbox("Only in combat", &_onlyInCombat);
         }
 
         bool shouldRun() const
@@ -88,13 +146,6 @@ namespace InfoWidgets
     class RectMixin
     {
     public:
-        enum class HorizontalAlignment
-        {
-            Left,
-            Center,
-            Right
-        };
-
         void configure(const toml::table &root, const std::string &section)
         {
             if (root.empty())
@@ -104,7 +155,9 @@ namespace InfoWidgets
             _position = ImGuiMCP::ImVec2(x, y);
             _size = root.at_path(section + ".size").value_or(0.01f);
             auto alignment = root.at_path(section + ".horizontalAlignment").value_or(std::string{"left"});
-            _horizontalAlignment = horizontalAlignmentFromString(alignment);
+            _horizontalAlignment = alignment == "center"  ? LayoutAlign::Center
+                                   : alignment == "right" ? LayoutAlign::End
+                                                          : LayoutAlign::Start;
         }
 
         void saveConfig(toml::table &root, const std::string &section)
@@ -118,20 +171,29 @@ namespace InfoWidgets
             pos.insert_or_assign("x", _position.x);
             pos.insert_or_assign("y", _position.y);
             sec.insert_or_assign("size", _size);
-            sec.insert_or_assign("horizontalAlignment", horizontalAlignmentToString(_horizontalAlignment));
+            constexpr const char *names[]{"left", "center", "right"};
+            sec.insert_or_assign("horizontalAlignment", names[static_cast<int>(_horizontalAlignment)]);
         }
 
-        bool renderConfig()
-        {
-            _configActive = true;
+        void showConfigMarker() { _configActive = true; }
 
-            bool changed = ImGuiMCP::ImGui::DragFloat2("Position", &_position.x, 0.001f, 0.0f, 1.0f, "%.5f");
-            changed |= ImGuiMCP::ImGui::DragFloat("Size", &_size, 0.001f, 0.0f, 1.0f, "%.5f");
+        bool renderPlacementConfig()
+        {
+            bool changed = ConfigUi::percent("From left", &_position.x, 0.1f, 0.0f, 100.0f);
+            changed |= ConfigUi::percent("From top", &_position.y, 0.1f, 0.0f, 100.0f);
+            return changed;
+        }
+
+        bool renderSizeConfig(float scale, bool showAlignment)
+        {
+            bool changed = ConfigUi::drawnPercent("Size", &_size, scale, 0.05f, 0.0f, 100.0f);
+            if (!showAlignment)
+                return changed;
 
             int alignmentIndex = static_cast<int>(_horizontalAlignment);
-            if (ImGuiMCP::ImGui::Combo("Horizontal Alignment", &alignmentIndex, "Left\0Center\0Right\0\0"))
+            if (ConfigUi::choice("Align text", alignmentIndex, {"Left", "Center", "Right"}))
             {
-                _horizontalAlignment = static_cast<HorizontalAlignment>(alignmentIndex);
+                _horizontalAlignment = static_cast<LayoutAlign>(alignmentIndex);
                 changed = true;
             }
 
@@ -145,85 +207,62 @@ namespace InfoWidgets
             _configActive = false;
 
             auto pos = normalizedPosition();
-            float tickLength = normalizedSize();
-            if (tickLength < 12.0f)
-                tickLength = 12.0f;
+            const float tickLength = std::max(normalizedSize(), 12.0f);
+            const float tickStart = pos.x - tickLength * WidgetGeometry::anchorFactor(_horizontalAlignment);
 
             constexpr unsigned int markerColor = IM_COL32(255, 255, 0, 255);
             D3DRenderer::AddCircleFilled(pos.x, pos.y, 4.0f, markerColor);
 
-            switch (_horizontalAlignment)
-            {
-            case HorizontalAlignment::Left:
-                D3DRenderer::AddLine(pos.x, pos.y, pos.x + tickLength, pos.y, markerColor, 2.0f);
-                break;
-            case HorizontalAlignment::Right:
-                D3DRenderer::AddLine(pos.x, pos.y, pos.x - tickLength, pos.y, markerColor, 2.0f);
-                break;
-            case HorizontalAlignment::Center:
-                D3DRenderer::AddLine(pos.x - tickLength / 2.0f, pos.y, pos.x + tickLength / 2.0f, pos.y, markerColor, 2.0f);
-                break;
-            }
+            D3DRenderer::AddLine(tickStart, pos.y, tickStart + tickLength, pos.y, markerColor, 2.0f);
         }
 
         ImGuiMCP::ImVec2 normalizedPosition() const
         {
-            return ImGuiMCP::ImVec2(DrawUtils::normalizeX(_position.x), DrawUtils::normalizeY(_position.y));
+            return ImGuiMCP::ImVec2(DrawUtils::normalizeX(_effectivePosition.x), DrawUtils::normalizeY(_effectivePosition.y));
         }
 
-        ImGuiMCP::ImVec2 normalizedShadowPosition() const
+        float normalizedSize() const { return DrawUtils::normalizeY(_effectiveSize); }
+        float effectiveSize() const { return _effectiveSize; }
+
+        void applyGroupModifiers(const GroupModifiers &mods)
         {
-            return ImGuiMCP::ImVec2(DrawUtils::normalizeX(_position.x) + 1.0f, DrawUtils::normalizeY(_position.y) + 1.0f);
+            _effectivePosition = mods.position.value_or(_position);
+            _effectiveSize = _size * mods.sizeScale;
+            _laidOut = mods.position.has_value();
+            _laidOutWidth = mods.laidOutWidth;
         }
 
-        float normalizedSize() const { return DrawUtils::normalizeY(_size); }
+        bool isLaidOut() const { return _laidOut; }
 
-        HorizontalAlignment horizontalAlignment() const { return _horizontalAlignment; }
-
-        float applyHorizontalAlignment(float anchorX, float textWidth) const
+        float alignedLeft(float textWidth) const
         {
-            switch (_horizontalAlignment)
+            const float slack = _laidOut ? std::max(0.0f, _laidOutWidth - textWidth) : -textWidth;
+            return normalizedPosition().x + slack * WidgetGeometry::anchorFactor(_horizontalAlignment);
+        }
+
+        void bakeLayout()
+        {
+            const float screenWidth = D3DRenderer::GetDisplayWidth();
+            if (_laidOut && screenWidth > 0.0f)
             {
-            case HorizontalAlignment::Center:
-                return anchorX - textWidth / 2.0f;
-            case HorizontalAlignment::Right:
-                return anchorX - textWidth;
-            case HorizontalAlignment::Left:
-            default:
-                return anchorX;
+                const LayoutRect slot{_effectivePosition.x, _effectivePosition.y, _laidOutWidth / screenWidth, 0.0f};
+                const auto anchor = WidgetGeometry::anchorPointOf(slot, _horizontalAlignment, LayoutAlign::Start);
+                _position = ImGuiMCP::ImVec2(anchor.x, anchor.y);
             }
+            _size = _effectiveSize;
         }
 
     protected:
         ImGuiMCP::ImVec2 _position{0.1f, 0.1f};
         float _size{0.1f};
-        HorizontalAlignment _horizontalAlignment{HorizontalAlignment::Left};
+        LayoutAlign _horizontalAlignment{LayoutAlign::Start};
 
     private:
+        ImGuiMCP::ImVec2 _effectivePosition{0.1f, 0.1f};
+        float _effectiveSize{0.1f};
+        bool _laidOut{false};
+        float _laidOutWidth{0.0f};
         bool _configActive{false};
-
-        static HorizontalAlignment horizontalAlignmentFromString(const std::string &s)
-        {
-            if (s == "center")
-                return HorizontalAlignment::Center;
-            if (s == "right")
-                return HorizontalAlignment::Right;
-            return HorizontalAlignment::Left;
-        }
-
-        static std::string horizontalAlignmentToString(HorizontalAlignment a)
-        {
-            switch (a)
-            {
-            case HorizontalAlignment::Center:
-                return "center";
-            case HorizontalAlignment::Right:
-                return "right";
-            case HorizontalAlignment::Left:
-            default:
-                return "left";
-            }
-        }
     };
 
     class ColoredMixin
@@ -234,8 +273,6 @@ namespace InfoWidgets
             if (root.empty())
                 return;
             _color = ColorConfig::loadColorFromConfig(root.at_path(section + ".color"), _color);
-            _outlineColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".outlineColor"), _outlineColor);
-            _outlineSize = root.at_path(section + ".outlineSize").value_or(_outlineSize);
         }
 
         void saveConfig(toml::table &root, const std::string &section)
@@ -245,32 +282,33 @@ namespace InfoWidgets
             auto &sec = *root.get_as<toml::table>(section);
             if (!sec.contains("color"))
                 sec.insert("color", toml::table{});
-            if (!sec.contains("outlineColor"))
-                sec.insert("outlineColor", toml::table{});
             ColorConfig::saveColorToConfig(_color, *sec.get_as<toml::table>("color"));
-            ColorConfig::saveColorToConfig(_outlineColor, *sec.get_as<toml::table>("outlineColor"));
-            sec.insert_or_assign("outlineSize", _outlineSize);
+            for (const char *retired : {"outlineColor", "outlineSize", "shadowColor"})
+                sec.erase(retired);
         }
 
-        bool renderConfig(bool showColor = true)
+        bool renderColorConfig(ConfigContext &context, const char *name)
         {
-            bool changed = false;
-            if (showColor)
-                changed |= ImGuiMCP::ImGui::ColorEdit4("Color", &_color.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-            changed |= ImGuiMCP::ImGui::ColorEdit4("Outline Color", &_outlineColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-            changed |= ImGuiMCP::ImGui::DragInt("Outline Size", &_outlineSize, 0.1f, 0, 8);
-            return changed;
+            if (const auto *source = context.inherited.color)
+            {
+                ConfigUi::setByContainer(std::string(name) + " is set by " + source->name + ".", *source, context);
+                return false;
+            }
+            return ConfigUi::color(name, &_color.x);
         }
 
-        unsigned int color() const { return DrawUtils::rgbaToColor(_valueColor.value_or(_color)); }
-        unsigned int outlineColor() const { return DrawUtils::rgbaToColor(_outlineValueColor.value_or(_outlineColor)); }
+        unsigned int color() const { return DrawUtils::rgbaToColor(_valueColor.value_or(_effectiveColor)); }
+        void applyGroupModifiers(const GroupModifiers &mods)
+        {
+            _effectiveColor = mods.color.value_or(_color);
+        }
 
     protected:
         ImGuiMCP::ImVec4 _color{1.0f, 1.0f, 1.0f, 1.0f};
-        ImGuiMCP::ImVec4 _outlineColor{0.0f, 0.0f, 0.0f, 1.0f};
-        int _outlineSize{1};
         std::optional<ImGuiMCP::ImVec4> _valueColor{std::nullopt};
-        std::optional<ImGuiMCP::ImVec4> _outlineValueColor{std::nullopt};
+
+    private:
+        ImGuiMCP::ImVec4 _effectiveColor{1.0f, 1.0f, 1.0f, 1.0f};
     };
 
 }

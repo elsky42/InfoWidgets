@@ -8,6 +8,7 @@ namespace InfoWidgets
     class MagicResistTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "-100"; }
         std::string widgetConfigName() override;
         void update() override;
     };
@@ -22,6 +23,7 @@ namespace InfoWidgets
     class FireResistTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "-100"; }
         std::string widgetConfigName() override;
         void update() override;
     };
@@ -36,6 +38,7 @@ namespace InfoWidgets
     class FrostResistTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "-100"; }
         std::string widgetConfigName() override;
         void update() override;
     };
@@ -50,6 +53,7 @@ namespace InfoWidgets
     class ShockResistTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "-100"; }
         std::string widgetConfigName() override;
         void update() override;
     };
@@ -64,6 +68,7 @@ namespace InfoWidgets
     class PoisonResistTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "-100"; }
         std::string widgetConfigName() override;
         void update() override;
     };
@@ -78,6 +83,7 @@ namespace InfoWidgets
     class DiseaseResistTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "-100"; }
         std::string widgetConfigName() override;
         void update() override;
     };
@@ -92,6 +98,7 @@ namespace InfoWidgets
     class ArmorRatingTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "0000"; }
         std::string widgetConfigName() override;
         void update() override;
     };

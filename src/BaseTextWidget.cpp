@@ -1,11 +1,65 @@
 #include "BaseTextWidget.h"
+#include "WidgetLayout.h"
 
 #include <cfloat>
+#include <cmath>
+#include <format>
 
 #include "IconCatalog.h"
+#include "OutlineStyle.h"
 
 namespace InfoWidgets
 {
+    bool BaseTextWidget::renderConfig(ConfigContext &context)
+    {
+        RectMixin::showConfigMarker();
+
+        ConfigUi::section("Visibility");
+        bool changed = PollingMixin::renderConfig();
+        changed |= renderVisibilityConfig();
+
+        ConfigUi::section("Placement");
+        if (const auto *flow = context.inherited.positionedBy)
+        {
+            ConfigUi::setByContainer(std::string("Placed by the ") + std::string(ContainerData::layoutName(flow->layout)) +
+                                         " it is in. Change its order there.",
+                                     *flow, context);
+        }
+        else
+        {
+            changed |= RectMixin::renderPlacementConfig();
+            if (context.parent)
+                ConfigUi::hint("Relative to the other items in " + context.parent->name + ".");
+        }
+
+        ConfigUi::section("Appearance");
+        changed |= RectMixin::renderSizeConfig(context.inherited.scale,
+                                               !context.parent || (context.parent->steadyWidth && !isIcon()));
+        if (hasConfigurableColor())
+            changed |= ColoredMixin::renderColorConfig(context, hasStatusColors() ? "Normal color" : "Color");
+        changed |= renderAppearanceConfig();
+
+        if (hasSharedConfig())
+        {
+            ConfigUi::section(_partner ? ("Shared with " + _partner->displayName()).c_str() : "Status");
+            if (renderSharedConfig())
+            {
+                changed = true;
+                shareWithPartner();
+            }
+        }
+        return changed;
+    }
+
+    void BaseTextWidget::shareWithPartner()
+    {
+        if (!_partner || !hasSharedConfig())
+            return;
+        toml::table shared{{"shared", toml::table{}}};
+        saveShared(shared, "shared");
+        _partner->loadShared(shared, "shared");
+    }
+
     bool IconWidget::renderIconPicker()
     {
         bool changed = false;
@@ -20,7 +74,8 @@ namespace InfoWidgets
             }
         }
 
-        if (ImGuiMCP::ImGui::BeginCombo("Icon", currentName, ImGuiMCP::ImGuiComboFlags_HeightLargest))
+        ConfigUi::label("Icon");
+        if (ImGuiMCP::ImGui::BeginCombo("##icon", currentName, ImGuiMCP::ImGuiComboFlags_HeightLargest))
         {
             ImGuiMCP::ImGui::SetNextItemWidth(-1.0f);
             ImGuiMCP::ImGui::InputTextWithHint("##IconFilter", "Search icons...", _iconFilter, sizeof(_iconFilter));
@@ -48,7 +103,7 @@ namespace InfoWidgets
         if (!_defaultIcon.empty() && _icon != _defaultIcon)
         {
             ImGuiMCP::ImGui::SameLine();
-            if (ImGuiMCP::ImGui::Button("Reset to Default"))
+            if (ImGuiMCP::ImGui::Button("Reset"))
             {
                 _icon = _defaultIcon;
                 _text = _icon;
@@ -71,7 +126,14 @@ namespace InfoWidgets
             return;
         }
         if (PollingMixin::tick(deltaTime, pollingIntervalSeconds()))
+        {
             update();
+            if (isLaidOut() && _text != _layoutText)
+            {
+                _layoutText = _text;
+                WidgetLayout::markDirty();
+            }
+        }
         render();
         _wasEnabled = true;
     }
@@ -83,19 +145,20 @@ namespace InfoWidgets
             return;
 
         auto pos = normalizedPosition();
+        pos.y = std::round(pos.y);
         float size = normalizedSize();
 
-        if (_horizontalAlignment != HorizontalAlignment::Left && !_text.empty())
-        {
-            float textWidth = f->CalcTextSizeA(size, FLT_MAX, 0.0f, _text.c_str()).x;
-            pos.x = applyHorizontalAlignment(pos.x, textWidth);
-        }
+        if (_horizontalAlignment != LayoutAlign::Start && !_text.empty())
+            pos.x = alignedLeft(f->CalcTextSizeA(size, FLT_MAX, 0.0f, _text.c_str()).x);
 
-        if (_outlineColor.w > 0.0f && _outlineSize > 0)
+        const auto &outline = outlineStyle();
+        if (outline.color[3] > 0.0f && outline.size > 0)
         {
-            unsigned int oc = outlineColor();
-            for (int dx = -_outlineSize; dx <= _outlineSize; ++dx)
-                for (int dy = -_outlineSize; dy <= _outlineSize; ++dy)
+            const unsigned int oc = DrawUtils::rgbaToColor(
+                ImGuiMCP::ImVec4(outline.color[0], outline.color[1], outline.color[2], outline.color[3]));
+            const int os = outline.size;
+            for (int dx = -os; dx <= os; ++dx)
+                for (int dy = -os; dy <= os; ++dy)
                     if (dx != 0 || dy != 0)
                         D3DRenderer::AddText(pos.x + dx, pos.y + dy, size, oc, f, _text.c_str());
         }

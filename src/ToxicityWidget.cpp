@@ -1,6 +1,7 @@
 #include <format>
 
 #include "IconsFontAwesome6.h"
+#include "ConfigUi.h"
 
 #include "ToxicityWidget.h"
 
@@ -47,14 +48,15 @@ namespace InfoWidgets
             valueColor = std::nullopt;
     }
 
-    void ToxicityColorMixin::configureToxicityColors(const toml::table &root, const std::string &section)
+    void ToxicityColorMixin::loadSettings(const toml::table &root, const std::string &section)
     {
         _warningColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".warningColor"), _warningColor);
         _dangerColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".dangerColor"), _dangerColor);
         _overdoseColor = ColorConfig::loadColorFromConfig(root.at_path(section + ".overdoseColor"), _overdoseColor);
+        _hideWhenZero = root.at_path(section + ".hideWhenZero").value_or(_hideWhenZero);
     }
 
-    void ToxicityColorMixin::saveToxicityColors(toml::table &root, const std::string &section)
+    void ToxicityColorMixin::saveSettings(toml::table &root, const std::string &section)
     {
         auto &sec = *root.get_as<toml::table>(section);
         if (!sec.contains("warningColor"))
@@ -66,54 +68,19 @@ namespace InfoWidgets
         ColorConfig::saveColorToConfig(_warningColor, *sec.get_as<toml::table>("warningColor"));
         ColorConfig::saveColorToConfig(_dangerColor, *sec.get_as<toml::table>("dangerColor"));
         ColorConfig::saveColorToConfig(_overdoseColor, *sec.get_as<toml::table>("overdoseColor"));
+        sec.insert_or_assign("hideWhenZero", _hideWhenZero);
     }
 
-    bool ToxicityColorMixin::renderToxicityColors()
+    bool ToxicityColorMixin::renderSettings()
     {
-        bool changed = ImGuiMCP::ImGui::ColorEdit4("Warning Color", &_warningColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Danger Color", &_dangerColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
-        changed |= ImGuiMCP::ImGui::ColorEdit4("Overdose Color", &_overdoseColor.x, ImGuiMCP::ImGuiColorEditFlags_Float);
+        bool changed = ConfigUi::checkbox("Hide when zero", &_hideWhenZero);
+        changed |= ConfigUi::color("1 below the limit", &_warningColor.x);
+        changed |= ConfigUi::color("At the limit", &_dangerColor.x);
+        changed |= ConfigUi::color("Over the limit", &_overdoseColor.x);
         return changed;
-    }
-
-    void ToxicityColorMixin::configureHideWhenZero(const toml::table &root, const std::string &section)
-    {
-        _hideWhenZero = root.at_path(section + ".hideWhenZero").value_or(_hideWhenZero);
-    }
-
-    void ToxicityColorMixin::saveHideWhenZero(toml::table &root, const std::string &section)
-    {
-        root.get_as<toml::table>(section)->insert_or_assign("hideWhenZero", _hideWhenZero);
-    }
-
-    bool ToxicityColorMixin::renderHideWhenZero()
-    {
-        return ImGuiMCP::ImGui::Checkbox("Hide When Zero", &_hideWhenZero);
     }
 
     std::string ToxicityTextWidget::widgetConfigName() { return "ToxicityTextWidget"; }
-
-    void ToxicityTextWidget::configure(const toml::table &root)
-    {
-        TextWidget::configure(root);
-        configureToxicityColors(root, widgetConfigName());
-        configureHideWhenZero(root, widgetConfigName());
-    }
-
-    void ToxicityTextWidget::saveConfig(toml::table &root)
-    {
-        TextWidget::saveConfig(root);
-        saveToxicityColors(root, widgetConfigName());
-        saveHideWhenZero(root, widgetConfigName());
-    }
-
-    bool ToxicityTextWidget::renderConfig(toml::table &root)
-    {
-        bool changed = TextWidget::renderConfig(root);
-        changed |= renderToxicityColors();
-        changed |= renderHideWhenZero();
-        return changed;
-    }
 
     void ToxicityTextWidget::update()
     {
@@ -135,28 +102,6 @@ namespace InfoWidgets
     }
 
     std::string ToxicityIconWidget::widgetConfigName() { return "ToxicityIconWidget"; }
-
-    void ToxicityIconWidget::configure(const toml::table &root)
-    {
-        IconWidget::configure(root);
-        configureToxicityColors(root, widgetConfigName());
-        configureHideWhenZero(root, widgetConfigName());
-    }
-
-    void ToxicityIconWidget::saveConfig(toml::table &root)
-    {
-        IconWidget::saveConfig(root);
-        saveToxicityColors(root, widgetConfigName());
-        saveHideWhenZero(root, widgetConfigName());
-    }
-
-    bool ToxicityIconWidget::renderConfig(toml::table &root)
-    {
-        bool changed = IconWidget::renderConfig(root);
-        changed |= renderToxicityColors();
-        changed |= renderHideWhenZero();
-        return changed;
-    }
 
     void ToxicityIconWidget::update()
     {

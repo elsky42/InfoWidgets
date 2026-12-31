@@ -20,7 +20,8 @@ namespace InfoWidgets
         std::string widgetConfigName() override;
         void configure(const toml::table &root) override;
         void saveConfig(toml::table &root) override;
-        bool renderConfig(toml::table &root) override;
+        bool renderAppearanceConfig() override;
+        bool renderVisibilityConfig() override;
         void update() override;
 
     protected:

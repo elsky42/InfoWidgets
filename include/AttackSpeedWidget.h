@@ -11,6 +11,7 @@ namespace InfoWidgets
     class AttackSpeedTextWidget : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "0.00"; }
         void update() override;
 
     protected:

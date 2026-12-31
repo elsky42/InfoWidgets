@@ -7,6 +7,7 @@ namespace InfoWidgets
     class MassTextWidget final : public TextWidget
     {
     public:
+        std::string layoutSample() const override { return "0.00"; }
         std::string widgetConfigName() override;
         void update() override;
     };

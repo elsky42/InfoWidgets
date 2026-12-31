@@ -32,25 +32,6 @@ namespace InfoWidgets
 
     std::string LightTextWidget::widgetConfigName() { return "LightTextWidget"; }
 
-    void LightTextWidget::configure(const toml::table &root)
-    {
-        TextWidget::configure(root);
-        configureLevelColors(root, widgetConfigName());
-    }
-
-    void LightTextWidget::saveConfig(toml::table &root)
-    {
-        TextWidget::saveConfig(root);
-        saveLevelColors(root, widgetConfigName());
-    }
-
-    bool LightTextWidget::renderConfig(toml::table &root)
-    {
-        bool changed = TextWidget::renderConfig(root);
-        changed |= renderLevelColors();
-        return changed;
-    }
-
     void LightTextWidget::update()
     {
         auto *player = RE::PlayerCharacter::GetSingleton();
@@ -66,25 +47,6 @@ namespace InfoWidgets
     }
 
     std::string LightIconWidget::widgetConfigName() { return "LightIconWidget"; }
-
-    void LightIconWidget::configure(const toml::table &root)
-    {
-        IconWidget::configure(root);
-        configureLevelColors(root, widgetConfigName());
-    }
-
-    void LightIconWidget::saveConfig(toml::table &root)
-    {
-        IconWidget::saveConfig(root);
-        saveLevelColors(root, widgetConfigName());
-    }
-
-    bool LightIconWidget::renderConfig(toml::table &root)
-    {
-        bool changed = IconWidget::renderConfig(root);
-        changed |= renderLevelColors();
-        return changed;
-    }
 
     void LightIconWidget::update()
     {
