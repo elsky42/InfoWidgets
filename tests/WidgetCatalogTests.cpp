@@ -41,6 +41,20 @@ namespace
         check(groupByStat({}).empty(), "no widgets, no stats");
     }
 
+    void testPlaceNote()
+    {
+        std::printf("the note says where icon and text are\n");
+
+        const Stat pair{"Mass", "MassIconWidget", "MassTextWidget"};
+        check(placeNote(pair, "", "").empty(), "nowhere yet");
+        check(placeNote(pair, "in Stats", "in Stats") == "in Stats", "both in one place");
+        check(placeNote(pair, "in Stats", "") == "icon in Stats", "only the icon");
+        check(placeNote(pair, "", "in Stats") == "text in Stats", "only the text");
+        check(placeNote(pair, "already here", "in Stats") == "icon already here, text in Stats", "two places");
+        check(placeNote({"Drink", "", "DrinkTextWidget"}, "", "in Stats") == "in Stats", "a stat without an icon");
+        check(placeNote({"Sleep", "SleepIconWidget", ""}, "in Stats", "") == "in Stats", "a stat without a text");
+    }
+
     void testMatches()
     {
         std::printf("find ignores case\n");
@@ -58,6 +72,7 @@ int main()
 {
     testStatNames();
     testGrouping();
+    testPlaceNote();
     testMatches();
 
     return report();

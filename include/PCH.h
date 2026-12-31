@@ -18,7 +18,7 @@
 #include <spdlog/sinks/basic_file_sink.h>
 #include <spdlog/sinks/msvc_sink.h>
 
-#include <toml++/toml.hpp>
+#include "Toml.h"
 
 #pragma warning(push)
 #pragma warning(disable: 4099)  // struct/class mismatch in third-party header

@@ -13,6 +13,7 @@ namespace InfoWidgets::WidgetLayout
     void configure(const toml::table &root);
     void saveConfig(toml::table &root);
     bool renderConfig(float footerHeight);
+    std::string takeMessage();
 
     void renderOverlay();
 

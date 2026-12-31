@@ -20,6 +20,54 @@ namespace InfoWidgets::ContainerData
             const auto *found = std::find(std::begin(names), std::end(names), name);
             return found == std::end(names) ? fallback : static_cast<Enum>(found - std::begin(names));
         }
+
+        constexpr std::size_t kMaxNameBytes = 63;
+
+        std::size_t characterLength(std::string_view text, char32_t &code)
+        {
+            const auto byte = [&](std::size_t i) { return static_cast<unsigned char>(text[i]); };
+            const unsigned char lead = byte(0);
+            const std::size_t length = lead < 0x80 ? 1 : lead >= 0xC2 && lead < 0xE0 ? 2 : (lead & 0xF0) == 0xE0 ? 3
+                                       : lead >= 0xF0 && lead < 0xF5 ? 4 : 0;
+            if (length == 0 || length > text.size())
+                return 0;
+
+            code = length == 1 ? lead : lead & (0xFF >> (length + 1));
+            for (std::size_t i = 1; i < length; ++i)
+            {
+                if ((byte(i) & 0xC0) != 0x80)
+                    return 0;
+                code = (code << 6) | (byte(i) & 0x3F);
+            }
+            const bool overlong = (length == 3 && code < 0x800) || (length == 4 && code < 0x10000);
+            const bool surrogate = code >= 0xD800 && code <= 0xDFFF;
+            return overlong || surrogate || code > 0x10FFFF ? 0 : length;
+        }
+
+        bool isInvisible(char32_t code)
+        {
+            return code < 0x20 || (code >= 0x7F && code < 0xA0) || code == 0xAD || code == 0x61C ||
+                   (code >= 0x200B && code <= 0x200F) || (code >= 0x2028 && code <= 0x202E) ||
+                   (code >= 0x2060 && code <= 0x206F) || code == 0xFEFF || (code & 0xFFFE) == 0xFFFE;
+        }
+    }
+
+    std::string cleanName(const std::string &text)
+    {
+        std::string name;
+        for (std::size_t at = 0; at < text.size();)
+        {
+            char32_t code = 0;
+            const std::size_t length = characterLength(std::string_view(text).substr(at), code);
+            if (length > 0 && !isInvisible(code))
+            {
+                if (name.size() + length > kMaxNameBytes)
+                    break;
+                name.append(text, at, length);
+            }
+            at += std::max<std::size_t>(length, 1);
+        }
+        return name;
     }
 
     std::string_view layoutName(LayoutMode mode)
@@ -69,7 +117,7 @@ namespace InfoWidgets::ContainerData
     void read(const toml::table &table, Container &container)
     {
         container.id = table["id"].value_or(container.id);
-        container.name = table["name"].value_or(container.name);
+        container.name = cleanName(table["name"].value_or(container.name));
 
         if (auto value = table["layout"].value<std::string>())
             container.layout = fromName(*value, layoutNames, container.layout);

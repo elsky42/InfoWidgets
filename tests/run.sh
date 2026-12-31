@@ -45,6 +45,7 @@ build_and_run ContainerTreeTests
 build_and_run WidgetGeometryTests
 build_and_run WidgetCatalogTests "$root/src/WidgetCatalog.cpp"
 build_and_run OutlineStyleTests "$root/src/OutlineStyle.cpp"
+build_and_run ContainerExportTests "$root/src/ContainerExport.cpp"
 
 vcpkg_root="${VCPKG_ROOT:-}"
 if [[ -z "$vcpkg_root" ]]; then

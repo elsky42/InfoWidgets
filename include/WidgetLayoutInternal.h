@@ -2,6 +2,7 @@
 
 #include <unordered_set>
 
+#include "ContainerExport.h"
 #include "ContainerTree.h"
 #include "WidgetLayout.h"
 
@@ -25,6 +26,9 @@ namespace InfoWidgets::WidgetLayout::detail
     void moveItem(const ContainerChild &item, const std::string &targetId);
     void freezeContents(const std::string &containerId);
     void ungroupContainer(const std::string &id);
+
+    ContainerExport::Bundle exportContainer(const std::string &id);
+    std::string importContainer(const ContainerExport::Bundle &bundle, const std::string &targetId);
 
     void markOverlayActive();
     std::unordered_set<std::string> containersWithOffScreenContent();

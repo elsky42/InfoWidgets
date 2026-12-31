@@ -22,5 +22,7 @@ namespace InfoWidgets::WidgetCatalog
     std::string statNameOf(const std::string &displayName);
     std::vector<Stat> groupByStat(const std::vector<Entry> &entries);
 
+    std::string placeNote(const Stat &stat, const std::string &iconPlace, const std::string &textPlace);
+
     bool matches(const std::string &text, const std::string &filter);
 }

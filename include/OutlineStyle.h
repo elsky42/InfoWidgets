@@ -1,6 +1,6 @@
 #pragma once
 
-#include <toml++/toml.hpp>
+#include "Toml.h"
 
 namespace InfoWidgets
 {

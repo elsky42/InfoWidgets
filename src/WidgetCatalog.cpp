@@ -29,6 +29,15 @@ namespace InfoWidgets::WidgetCatalog
         return stats;
     }
 
+    std::string placeNote(const Stat &stat, const std::string &iconPlace, const std::string &textPlace)
+    {
+        if (iconPlace == textPlace || stat.iconId.empty() || stat.textId.empty())
+            return iconPlace.empty() ? textPlace : iconPlace;
+        const std::string icon = iconPlace.empty() ? "" : "icon " + iconPlace;
+        const std::string text = textPlace.empty() ? "" : "text " + textPlace;
+        return icon + (icon.empty() || text.empty() ? "" : ", ") + text;
+    }
+
     bool matches(const std::string &text, const std::string &filter)
     {
         const auto same = [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); };

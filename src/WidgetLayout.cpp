@@ -307,6 +307,43 @@ namespace InfoWidgets::WidgetLayout
             std::erase_if(s_containers, [&id](const Container &candidate) { return candidate.id == id; });
         }
 
+        ContainerExport::Bundle exportContainer(const std::string &id)
+        {
+            ContainerExport::Bundle bundle;
+            bundle.containers = ContainerExport::pick(s_containers, id, s_layout.boxes, D3DRenderer::GetDisplayWidth(),
+                                                      D3DRenderer::GetDisplayHeight());
+            for (const auto &name : ContainerExport::widgetsIn(bundle))
+                if (auto *widget = findWidget(name))
+                    widget->saveConfig(bundle.widgets);
+            return bundle;
+        }
+
+        std::string importContainer(const ContainerExport::Bundle &bundle, const std::string &targetId)
+        {
+            const std::string id = ContainerExport::graft(s_containers, bundle, targetId, s_nextId);
+            const auto names = ContainerExport::widgetsIn(bundle);
+            for (const auto &name : names)
+            {
+                s_outside.erase(name);
+                if (auto *widget = findWidget(name))
+                    widget->configure(bundle.widgets);
+            }
+            for (const auto &name : names)
+                if (auto *widget = findWidget(name); widget && widget->partner())
+                    if (std::find(names.begin(), names.end(), widget->partner()->widgetConfigName()) == names.end())
+                        widget->shareWithPartner();
+
+            const auto *target = ContainerTree::find(s_containers, targetId);
+            if (target && target->layout == LayoutMode::None && target->children.size() > 1 &&
+                s_layout.freeformContents.contains(targetId))
+            {
+                auto *container = ContainerTree::find(s_containers, id);
+                container->anchorX = container->anchorY = LayoutAlign::Start;
+                placeInFreeform({true, id}, targetId);
+            }
+            return id;
+        }
+
         std::unordered_set<std::string> containersWithOffScreenContent()
         {
             std::unordered_set<std::string> ids;

@@ -1,6 +1,6 @@
 #pragma once
 #include <optional>
-#include <toml++/toml.hpp>
+#include "Toml.h"
 #include "SKSEMenuFramework.h"
 #include "IconsFontAwesome6.h"
 

@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 
-#include <toml++/toml.hpp>
+#include "Toml.h"
 
 namespace InfoWidgets
 {
@@ -74,6 +74,8 @@ namespace InfoWidgets
 
         void read(const toml::table &table, Container &container);
         void write(const Container &container, toml::table &table);
+
+        std::string cleanName(const std::string &text);
 
         std::string_view layoutName(LayoutMode mode);
         std::string_view alignName(LayoutAlign align);

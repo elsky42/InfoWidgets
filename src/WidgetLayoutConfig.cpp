@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cstdio>
 #include <functional>
+#include <optional>
 #include <unordered_set>
+#include <utility>
 
 #include "ConfigUi.h"
 #include "WidgetCatalog.h"
@@ -18,18 +20,47 @@ namespace InfoWidgets::WidgetLayout
 
         constexpr ImGuiMCP::ImVec4 kWarningColor{1.0f, 0.77f, 0.54f, 1.0f};
 
+        constexpr auto kExportFolder = "Data/SKSE/Plugins/InfoWidgets/Exports";
+
+        enum AddTab
+        {
+            kWidgetsTab,
+            kContainersTab,
+            kImportTab
+        };
+
+        struct Dialog
+        {
+            std::string title;
+            std::string text;
+            std::vector<std::pair<std::string, std::string>> items;
+            std::string after;
+            const char *accept{nullptr};
+            bool changesHud{false};
+            std::function<void()> onAccept;
+            std::function<void()> onCancel;
+            std::function<void(Dialog &)> input;
+        };
+
         ContainerChild s_selected;
         bool s_adding{false};
+        std::string s_addTarget;
+        int s_addTab{kWidgetsTab};
+        std::vector<ContainerExport::File> s_exports;
+        std::optional<Dialog> s_dialog;
+        bool s_openDialog{false};
+        std::string s_message;
         bool s_reveal{false};
         char s_filter[64]{};
-        char s_memberFilter[64]{};
+        char s_addFilter[64]{};
         char s_nameBuffer[64]{};
+        char s_exportName[64]{};
         std::unordered_set<std::string> s_collapsed;
         std::function<void()> s_pending;
 
         bool isSelected(const ContainerChild &item)
         {
-            return !s_adding && s_selected == item;
+            return s_adding ? item.isContainer && !item.id.empty() && item.id == s_addTarget : s_selected == item;
         }
 
         const ContainerChild kOutside{true, {}};
@@ -43,6 +74,20 @@ namespace InfoWidgets::WidgetLayout
             s_reveal = true;
         }
 
+        void openAddPane(const std::string &targetId)
+        {
+            s_adding = true;
+            s_addTarget = targetId;
+            s_addTab = kWidgetsTab;
+            s_addFilter[0] = '\0';
+        }
+
+        void ask(Dialog dialog)
+        {
+            s_dialog = std::move(dialog);
+            s_openDialog = true;
+        }
+
         const Container *selectionParent()
         {
             return s_selected.id.empty() ? nullptr
@@ -51,6 +96,11 @@ namespace InfoWidgets::WidgetLayout
 
         void dropStaleSelection()
         {
+            if (!s_addTarget.empty() && !Tree::find(containers(), s_addTarget))
+            {
+                s_adding = false;
+                s_addTarget.clear();
+            }
             if (outsideSelected())
                 return;
             const bool alive = s_selected.isContainer ? Tree::find(containers(), s_selected.id) != nullptr
@@ -223,7 +273,7 @@ namespace InfoWidgets::WidgetLayout
             renderCollapseAll();
             Gui::SameLine();
             if (Gui::Button("Add"))
-                s_adding = true;
+                openAddPane({});
 
             bool changed = false;
             if (Gui::BeginChild("items"))
@@ -258,105 +308,372 @@ namespace InfoWidgets::WidgetLayout
             return changed;
         }
 
-        bool renderAddPane()
+        std::string placeOf(const ContainerChild &item)
         {
-            const auto *selected = s_selected.isContainer ? Tree::find(containers(), s_selected.id) : selectionParent();
-            const std::string target = selected ? selected->id : std::string{};
+            if (const auto *parent = Tree::parentOf(containers(), item.id, item.isContainer))
+                return !s_addTarget.empty() && parent->id == s_addTarget ? "already here" : "in " + parent->name;
+            return !item.isContainer && isOnHud(item.id) ? "outside containers" : "";
+        }
 
-            Gui::AlignTextToFramePadding();
-            Gui::TextUnformatted(selected ? ("Add to " + selected->name).c_str() : "Add to HUD");
-            Gui::SameLine();
-            ConfigUi::rightAligned(ConfigUi::buttonWidth("Cancel"));
-            if (Gui::Button("Cancel"))
-                s_adding = false;
-            Gui::Separator();
+        void queueAdd(std::function<void(const std::string &)> add)
+        {
+            s_pending = [add = std::move(add), target = s_addTarget] {
+                add(target);
+                s_collapsed.erase(target);
+            };
+        }
 
-            bool changed = false;
-            const auto queue = [&](std::function<ContainerChild()> create) {
-                s_pending = [create = std::move(create)] { select(create()); };
-                changed = true;
+        bool renderAddWidget(const char *kind, const std::string &id)
+        {
+            const bool onHud = isOnHud(id);
+            if (!Gui::Button((onHud ? std::string("Move ") + (kind[0] == 'I' ? "icon" : "text") : kind).c_str()))
+                return false;
+            queueAdd([id, onHud](const std::string &target) {
+                if (onHud)
+                    moveItem({false, id}, target);
+                else
+                    addWidget(id, target);
+            });
+            return true;
+        }
+
+        bool renderAddWidgets()
+        {
+            std::vector<WidgetCatalog::Entry> entries;
+            for (auto *widget : widgetsByDisplayName())
+                entries.push_back({widget->widgetConfigName(), widget->displayName(), widget->isIcon()});
+
+            const auto canAdd = [](const std::string &id) {
+                if (id.empty())
+                    return false;
+                if (s_addTarget.empty())
+                    return !isOnHud(id);
+                const auto *parent = Tree::parentOf(containers(), id, false);
+                return !parent || parent->id != s_addTarget;
             };
 
-            if (Gui::BeginChild("catalog"))
+            bool changed = false;
+            bool found = false;
+            for (const auto &stat : WidgetCatalog::groupByStat(entries))
             {
-                ConfigUi::label("Container");
-                if (Gui::Button("New container"))
-                    queue([target] { return ContainerChild{true, addContainer(target)}; });
+                if (!WidgetCatalog::matches(stat.name, s_addFilter))
+                    continue;
+                found = true;
 
-                std::vector<WidgetCatalog::Entry> entries;
-                for (auto *widget : widgetsByDisplayName())
-                    entries.push_back({widget->widgetConfigName(), widget->displayName(), widget->isIcon()});
-
-                for (const auto &stat : WidgetCatalog::groupByStat(entries))
+                const bool icon = canAdd(stat.iconId);
+                const bool text = canAdd(stat.textId);
+                Gui::PushID(stat.name.c_str());
+                ConfigUi::label(stat.name.c_str());
+                const float lineStart = Gui::GetCursorPosX();
+                if (icon && text && !isOnHud(stat.iconId) && !isOnHud(stat.textId))
                 {
-                    const bool icon = !stat.iconId.empty() && !isOnHud(stat.iconId);
-                    const bool text = !stat.textId.empty() && !isOnHud(stat.textId);
-
-                    Gui::PushID(stat.name.c_str());
-                    ConfigUi::label(stat.name.c_str());
-                    const float lineStart = Gui::GetCursorPosX();
-                    if (icon && text)
+                    if (Gui::Button("Icon + text"))
                     {
-                        if (Gui::Button("Icon + text"))
-                            queue([stat, target] {
-                                const std::string id = addContainer(target);
-                                Tree::find(containers(), id)->name = stat.name;
-                                addWidget(stat.iconId, id);
-                                addWidget(stat.textId, id);
-                                return ContainerChild{true, id};
-                            });
-                        ConfigUi::continueLine("Icon", lineStart);
-                    }
-                    if (icon && Gui::Button("Icon"))
-                        queue([stat, target] {
-                            addWidget(stat.iconId, target);
-                            return ContainerChild{false, stat.iconId};
+                        queueAdd([stat](const std::string &target) {
+                            const std::string id = addContainer(target);
+                            Tree::find(containers(), id)->name = stat.name;
+                            addWidget(stat.iconId, id);
+                            addWidget(stat.textId, id);
                         });
-                    if (icon && text)
-                        ConfigUi::continueLine("Text", lineStart);
-                    if (text && Gui::Button("Text"))
-                        queue([stat, target] {
-                            addWidget(stat.textId, target);
-                            return ContainerChild{false, stat.textId};
-                        });
-                    if (!icon && !text)
-                    {
-                        Gui::AlignTextToFramePadding();
-                        ConfigUi::hint("Already on your HUD");
+                        changed = true;
                     }
-                    Gui::PopID();
+                    ConfigUi::continueLine("Icon", lineStart);
                 }
+                if (icon)
+                    changed |= renderAddWidget("Icon", stat.iconId);
+                if (icon && text)
+                    ConfigUi::continueLine("Move text", lineStart);
+                if (text)
+                    changed |= renderAddWidget("Text", stat.textId);
+
+                const std::string note =
+                    WidgetCatalog::placeNote(stat, placeOf({false, stat.iconId}), placeOf({false, stat.textId}));
+                if (!note.empty())
+                {
+                    if (icon || text)
+                        ConfigUi::continueLine(note.c_str(), lineStart);
+                    Gui::AlignTextToFramePadding();
+                    ConfigUi::hint(note);
+                }
+                Gui::PopID();
             }
-            Gui::EndChild();
+            if (!found)
+                ConfigUi::hint("Nothing matches.");
             return changed;
         }
 
-        bool renderUngroupPopup(const Container &container)
+        bool renderAddContainers()
         {
+            bool changed = false;
+            if (Gui::Button("New container"))
+            {
+                queueAdd([](const std::string &target) { select({true, addContainer(target)}); });
+                changed = true;
+            }
+            if (s_addTarget.empty())
+                return changed;
+
+            bool found = false;
+            for (const auto &container : containers())
+            {
+                const auto *parent = Tree::parentOf(containers(), container.id, true);
+                if ((parent && parent->id == s_addTarget) || Tree::wouldCycle(containers(), s_addTarget, container.id) ||
+                    !WidgetCatalog::matches(container.name, s_addFilter))
+                    continue;
+                if (!found)
+                    ConfigUi::section("Already on your HUD");
+                found = true;
+
+                Gui::PushID(container.id.c_str());
+                ConfigUi::label(container.name.c_str());
+                const float lineStart = Gui::GetCursorPosX();
+                if (Gui::Button("Move here"))
+                {
+                    queueAdd([id = container.id](const std::string &target) { moveItem({true, id}, target); });
+                    changed = true;
+                }
+                if (const std::string place = placeOf({true, container.id}); !place.empty())
+                {
+                    ConfigUi::continueLine(place.c_str(), lineStart);
+                    Gui::AlignTextToFramePadding();
+                    ConfigUi::hint(place);
+                }
+                Gui::PopID();
+            }
+            if (!found && s_addFilter[0] != '\0')
+                ConfigUi::hint("Nothing matches.");
+            return changed;
+        }
+
+        bool requestImport(const std::string &fileName, const ContainerExport::Bundle &bundle)
+        {
+            std::vector<std::pair<std::string, std::string>> unknown;
+            std::vector<std::pair<std::string, std::string>> onHud;
+            for (const auto &id : ContainerExport::widgetsIn(bundle))
+            {
+                if (!findWidget(id))
+                    unknown.emplace_back(id, "");
+                else if (isOnHud(id))
+                    onHud.emplace_back(displayNameOf(id), placeOf({false, id}));
+            }
+
+            if (!unknown.empty())
+            {
+                ask({"Could not import " + fileName,
+                     unknown.size() == 1 ? "The file uses a widget that doesn't exist in this version of InfoWidgets:"
+                                         : "The file uses widgets that don't exist in this version of InfoWidgets:",
+                     std::move(unknown), "Nothing on your HUD was changed."});
+                return false;
+            }
+
+            const auto import = [bundle, target = s_addTarget] {
+                s_collapsed.erase(target);
+                select({true, importContainer(bundle, target)});
+            };
+            if (onHud.empty())
+            {
+                s_pending = import;
+                return true;
+            }
+
+            const std::string name = ContainerExport::nameOf(bundle).empty() ? fileName : ContainerExport::nameOf(bundle);
+            const bool one = onHud.size() == 1;
+            const std::string text = one ? "1 widget is already on your HUD:"
+                                         : std::to_string(onHud.size()) + " widgets are already on your HUD:";
+            ask({"Import " + fileName + "?", text, std::move(onHud),
+                 one ? "It will move into " + name + " and take its settings from the file."
+                     : "They will move into " + name + " and take their settings from the file.",
+                 "Move and import", true, import});
+            return false;
+        }
+
+        bool renderAddImports()
+        {
+            ConfigUi::hint(std::string("Files in ") + kExportFolder);
+            if (s_exports.empty())
+            {
+                ConfigUi::hint("There are none yet. Select a container and use Export to make one.");
+                return false;
+            }
+
+            bool changed = false;
+            bool found = false;
+            for (const auto &file : s_exports)
+            {
+                if (!WidgetCatalog::matches(file.name, s_addFilter))
+                    continue;
+                found = true;
+
+                Gui::PushID(file.name.c_str());
+                ConfigUi::label(file.name.c_str());
+                if (file.bundle)
+                {
+                    if (Gui::Button("Import"))
+                        changed |= requestImport(file.name, *file.bundle);
+                    Gui::SameLine();
+                }
+                Gui::AlignTextToFramePadding();
+                if (const auto count = file.bundle ? ContainerExport::widgetsIn(*file.bundle).size() : 0; !file.bundle)
+                    ConfigUi::hint("This file can't be read.");
+                else
+                    ConfigUi::hint(count == 1 ? "1 widget" : std::to_string(count) + " widgets");
+                Gui::PopID();
+            }
+            if (!found)
+                ConfigUi::hint("Nothing matches.");
+            return changed;
+        }
+
+        bool renderAddPane()
+        {
+            const auto *target = Tree::find(containers(), s_addTarget);
+            Gui::AlignTextToFramePadding();
+            Gui::TextUnformatted(target ? ("Add to " + target->name).c_str() : "Add to HUD");
+            Gui::SameLine();
+            ConfigUi::rightAligned(ConfigUi::buttonWidth("Done"));
+            if (Gui::Button("Done"))
+                s_adding = false;
+            Gui::Separator();
+
+            if (ConfigUi::segments(s_addTab, {"Widgets", "Containers", "Import"}))
+            {
+                s_addFilter[0] = '\0';
+                if (s_addTab == kImportTab)
+                    s_exports = ContainerExport::list(kExportFolder);
+            }
+            Gui::SameLine();
+            Gui::SetNextItemWidth(-1.0f);
+            Gui::InputTextWithHint("##addFilter", "Find", s_addFilter, sizeof(s_addFilter));
+
+            bool changed = false;
+            Gui::PushID(s_addTab);
+            if (Gui::BeginChild("catalog"))
+                changed = s_addTab == kWidgetsTab      ? renderAddWidgets()
+                          : s_addTab == kContainersTab ? renderAddContainers()
+                                                       : renderAddImports();
+            Gui::EndChild();
+            Gui::PopID();
+            return changed;
+        }
+
+        bool renderDialog()
+        {
+            constexpr const char *id = "###dialog";
+            if (s_openDialog)
+                Gui::OpenPopup(id);
+            s_openDialog = false;
+            if (!s_dialog)
+                return false;
+
             auto *viewport = Gui::GetMainViewport();
             Gui::SetNextWindowPos(ImGuiMCP::ImVec2(viewport->Pos.x + viewport->Size.x * 0.5f,
                                                    viewport->Pos.y + viewport->Size.y * 0.5f),
                                   ImGuiMCP::ImGuiCond_Appearing, ImGuiMCP::ImVec2(0.5f, 0.5f));
-            if (!Gui::BeginPopupModal("Ungroup?", nullptr, ImGuiMCP::ImGuiWindowFlags_AlwaysAutoResize))
-                return false;
-
-            bool confirmed = false;
-            Gui::Text("Ungroup '%s'?", container.name.c_str());
-            Gui::TextUnformatted("Its contents move outside containers and stay where they are drawn.");
-            if (const int shifted = Tree::siblingsShiftedByUngroup(containers(), container.id); shifted > 0)
-                Gui::Text("The other %d item(s) next to it will close the space it leaves.", shifted);
-            Gui::Separator();
-            if (Gui::Button("Ungroup"))
+            if (!Gui::BeginPopupModal((s_dialog->title + id).c_str(), nullptr,
+                                      ImGuiMCP::ImGuiWindowFlags_AlwaysAutoResize))
             {
-                confirmed = true;
-                Gui::CloseCurrentPopup();
+                s_dialog.reset();
+                return false;
             }
-            Gui::SetItemDefaultFocus();
-            Gui::SameLine();
-            if (Gui::Button("Cancel"))
+
+            Gui::TextUnformatted(s_dialog->text.c_str());
+            if (s_dialog->input)
+                s_dialog->input(*s_dialog);
+            if (!s_dialog->items.empty())
+            {
+                const float font = Gui::GetFontSize();
+                const float rows = static_cast<float>(std::min<std::size_t>(s_dialog->items.size(), 10)) + 0.5f;
+                if (Gui::BeginChild("items", ImGuiMCP::ImVec2(font * 26.0f, rows * Gui::GetTextLineHeightWithSpacing())))
+                    for (const auto &[name, place] : s_dialog->items)
+                    {
+                        Gui::TextUnformatted(name.c_str());
+                        if (place.empty())
+                            continue;
+                        Gui::SameLine(font * 13.0f);
+                        ConfigUi::hint(place, false);
+                    }
+                Gui::EndChild();
+            }
+            if (!s_dialog->after.empty())
+                Gui::TextUnformatted(s_dialog->after.c_str());
+            Gui::Separator();
+
+            bool changed = false;
+            bool close = false;
+            if (s_dialog->accept)
+            {
+                if (Gui::Button(s_dialog->accept))
+                {
+                    s_pending = s_dialog->onAccept;
+                    changed = s_dialog->changesHud;
+                    close = true;
+                }
+                if (!s_dialog->input)
+                    Gui::SetItemDefaultFocus();
+                Gui::SameLine();
+            }
+            if (Gui::Button(s_dialog->accept ? "Cancel" : "OK"))
+            {
+                s_pending = s_dialog->onCancel;
+                close = true;
+            }
+            if (close)
+            {
                 Gui::CloseCurrentPopup();
+                s_dialog.reset();
+            }
             Gui::EndPopup();
-            return confirmed;
+            return changed;
+        }
+
+        void writeExport(const std::string &id, const std::string &fileName)
+        {
+            const bool saved = ContainerExport::save(kExportFolder, fileName, exportContainer(id));
+            if (saved)
+                SKSE::log::info("Exported a container to {}/{}.toml", kExportFolder, fileName);
+            else
+                SKSE::log::error("Could not write {}/{}.toml", kExportFolder, fileName);
+            s_message = saved ? "Exported to Exports/" + fileName + ".toml" : "Could not export, see the log";
+        }
+
+        void describeExport(Dialog &dialog)
+        {
+            dialog.after = "Saves to Exports/" + ContainerExport::fileNameFor(s_exportName) + ".toml";
+        }
+
+        void askExportName(const std::string &id)
+        {
+            Dialog dialog{"Export " + nameOf({true, id}), "File name"};
+            dialog.accept = "Export";
+            dialog.onAccept = [id] {
+                const std::string fileName = ContainerExport::fileNameFor(s_exportName);
+                if (!ContainerExport::exists(kExportFolder, fileName))
+                {
+                    writeExport(id, fileName);
+                    return;
+                }
+                Dialog replace{"Replace " + fileName + ".toml?",
+                               "You already have an export with this name. Replacing it can't be undone."};
+                replace.accept = "Replace";
+                replace.onAccept = [id, fileName] { writeExport(id, fileName); };
+                replace.onCancel = [id] { askExportName(id); };
+                ask(std::move(replace));
+            };
+            dialog.input = [](Dialog &shown) {
+                if (Gui::IsWindowAppearing())
+                    Gui::SetKeyboardFocusHere();
+                Gui::SetNextItemWidth(Gui::GetFontSize() * 26.0f);
+                if (Gui::InputText("##exportName", s_exportName, sizeof(s_exportName)))
+                    describeExport(shown);
+            };
+            describeExport(dialog);
+            ask(std::move(dialog));
+        }
+
+        void requestExport(const Container &container)
+        {
+            std::snprintf(s_exportName, sizeof(s_exportName), "%s", container.name.c_str());
+            askExportName(container.id);
         }
 
         void selectParent()
@@ -365,36 +682,46 @@ namespace InfoWidgets::WidgetLayout
             select(parent ? ContainerChild{true, parent->id} : ContainerChild{});
         }
 
+        void requestUngroup(const Container &container)
+        {
+            const int shifted = Tree::siblingsShiftedByUngroup(containers(), container.id);
+            ask({"Ungroup " + container.name + "?",
+                 "Its contents move outside containers and stay where they are drawn.", {},
+                 shifted > 0 ? "The other " + std::to_string(shifted) + " item(s) next to it will close the space it leaves."
+                             : "",
+                 "Ungroup", true, [id = container.id] {
+                     selectParent();
+                     ungroupContainer(id);
+                 }});
+        }
+
         bool renderHeader(Container *container)
         {
-            const ContainerChild item = s_selected;
             bool changed = false;
-
             if (!container)
             {
                 Gui::AlignTextToFramePadding();
-                Gui::TextUnformatted(displayNameOf(item.id).c_str());
+                Gui::TextUnformatted(displayNameOf(s_selected.id).c_str());
             }
             else
             {
                 std::snprintf(s_nameBuffer, sizeof(s_nameBuffer), "%s", container->name.c_str());
-                Gui::SetNextItemWidth(-(ConfigUi::buttonWidth("Ungroup") + Gui::GetStyle()->ItemSpacing.x));
+                const float buttons = ConfigUi::buttonWidth("Export") + ConfigUi::buttonWidth("Ungroup") +
+                                      2.0f * Gui::GetStyle()->ItemSpacing.x;
+                Gui::SetNextItemWidth(-buttons);
                 if (Gui::InputTextWithHint("##name", "Name", s_nameBuffer, sizeof(s_nameBuffer)))
                 {
                     container->name = s_nameBuffer;
                     changed = true;
                 }
                 Gui::SameLine();
+                if (Gui::Button("Export"))
+                    requestExport(*container);
+                if (Gui::IsItemHovered())
+                    Gui::SetTooltip("Save this container and everything in it to a file you can import or share.");
+                Gui::SameLine();
                 if (Gui::Button("Ungroup"))
-                    Gui::OpenPopup("Ungroup?");
-                if (renderUngroupPopup(*container))
-                {
-                    s_pending = [item] {
-                        selectParent();
-                        ungroupContainer(item.id);
-                    };
-                    changed = true;
-                }
+                    requestUngroup(*container);
             }
 
             return changed;
@@ -569,69 +896,6 @@ namespace InfoWidgets::WidgetLayout
             return changed;
         }
 
-        bool renderMemberPicker(const std::string &targetId, const std::vector<ContainerChild> &candidates)
-        {
-            Gui::SetNextItemWidth(-1.0f);
-            if (!Gui::BeginCombo("##addMember", "Add a widget or container", ImGuiMCP::ImGuiComboFlags_HeightLarge))
-                return false;
-
-            if (Gui::IsWindowAppearing())
-            {
-                s_memberFilter[0] = '\0';
-                Gui::SetKeyboardFocusHere();
-            }
-            Gui::SetNextItemWidth(Gui::GetFontSize() * 16.0f);
-            Gui::InputTextWithHint("##filter", "Find", s_memberFilter, sizeof(s_memberFilter));
-
-            bool changed = false;
-            bool found = false;
-            const char *heading = nullptr;
-            for (const auto &item : candidates)
-            {
-                const std::string name = nameOf(item);
-                if (!WidgetCatalog::matches(name, s_memberFilter))
-                    continue;
-                found = true;
-
-                if (const char *group = item.isContainer ? "Containers" : "Widgets"; group != heading)
-                {
-                    heading = group;
-                    ConfigUi::section(heading);
-                }
-
-                const bool onHud = item.isContainer || isOnHud(item.id);
-                Gui::PushID(item.isContainer ? "container" : "widget");
-                Gui::PushID(item.id.c_str());
-                if (Gui::Selectable((name + "###member").c_str(), false))
-                {
-                    s_pending = [item, targetId, onHud] {
-                        if (onHud)
-                            moveItem(item, targetId);
-                        else
-                            addWidget(item.id, targetId);
-                        s_collapsed.erase(targetId);
-                    };
-                    changed = true;
-                }
-                if (const auto *parent = Tree::parentOf(containers(), item.id, item.isContainer))
-                {
-                    Gui::SameLine();
-                    ConfigUi::hint("in " + parent->name, false);
-                }
-                else if (!onHud)
-                {
-                    Gui::SameLine();
-                    ConfigUi::hint("not on HUD", false);
-                }
-                Gui::PopID();
-                Gui::PopID();
-            }
-            if (!found)
-                ConfigUi::hint("Nothing to add.", false);
-            Gui::EndCombo();
-            return changed;
-        }
-
         void renderMemberName(const ContainerChild &item, float buttons)
         {
             ImGuiMCP::ImVec2 region;
@@ -724,22 +988,10 @@ namespace InfoWidgets::WidgetLayout
         bool renderContents(const Container &container)
         {
             ConfigUi::section("Contents");
-            bool changed = renderMembers(container);
-
-            const auto isMember = [&](const ContainerChild &item) {
-                return Tree::parentOf(containers(), item.id, item.isContainer) == &container;
-            };
-
-            std::vector<ContainerChild> candidates;
-            for (const auto &candidate : containers())
-                if (const ContainerChild item{true, candidate.id};
-                    !isMember(item) && !Tree::wouldCycle(containers(), container.id, candidate.id))
-                    candidates.push_back(item);
-            for (auto *widget : widgetsByDisplayName())
-                if (const ContainerChild item{false, widget->widgetConfigName()}; !isMember(item))
-                    candidates.push_back(item);
-
-            return renderMemberPicker(container.id, candidates) || changed;
+            const bool changed = renderMembers(container);
+            if (Gui::Button("Add"))
+                openAddPane(container.id);
+            return changed;
         }
 
         bool renderInspector()
@@ -787,6 +1039,8 @@ namespace InfoWidgets::WidgetLayout
 
     const ContainerChild &detail::selection() { return s_selected; }
 
+    std::string takeMessage() { return std::exchange(s_message, {}); }
+
     bool renderConfig(float footerHeight)
     {
         markOverlayActive();
@@ -809,6 +1063,7 @@ namespace InfoWidgets::WidgetLayout
         if (Gui::BeginChild("inspector", ImGuiMCP::ImVec2(0.0f, height), ImGuiMCP::ImGuiChildFlags_Border))
             changed |= s_adding ? renderAddPane() : renderInspector();
         Gui::EndChild();
+        changed |= renderDialog();
 
         if (s_pending)
         {

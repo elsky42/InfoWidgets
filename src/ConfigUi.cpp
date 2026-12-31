@@ -114,11 +114,8 @@ namespace InfoWidgets::ConfigUi
         return changed;
     }
 
-    bool choice(const char *name, int &selected, std::initializer_list<const char *> options)
+    bool segments(int &selected, std::initializer_list<const char *> options)
     {
-        ImGuiMCP::ImGui::PushID(name);
-        label(name);
-
         bool changed = false;
         int index = 0;
         const float lineStart = ImGuiMCP::ImGui::GetCursorPosX();
@@ -142,7 +139,14 @@ namespace InfoWidgets::ConfigUi
             }
             ++index;
         }
+        return changed;
+    }
 
+    bool choice(const char *name, int &selected, std::initializer_list<const char *> options)
+    {
+        ImGuiMCP::ImGui::PushID(name);
+        label(name);
+        const bool changed = segments(selected, options);
         ImGuiMCP::ImGui::PopID();
         return changed;
     }

@@ -237,13 +237,15 @@ namespace InfoWidgets::PluginHUD
         ImGuiMCP::ImGui::EndPopup();
     }
 
-    static void renderFooter(bool changed)
+    static void renderFooter(bool changed, const std::string &message = {})
     {
         if (changed)
         {
             unsavedChanges = true;
             saveStatus.clear();
         }
+        if (!message.empty())
+            saveStatus = unsavedChanges ? message + ". Unsaved changes" : message;
 
         ImGuiMCP::ImGui::Separator();
         ImGuiMCP::ImGui::AlignTextToFramePadding();
@@ -266,7 +268,12 @@ namespace InfoWidgets::PluginHUD
         renderReloadPopup();
     }
 
-    static void renderHudPage() { renderFooter(WidgetLayout::renderConfig(footerHeight())); }
+    static void renderHudPage()
+    {
+        const bool changed = WidgetLayout::renderConfig(footerHeight());
+        renderFooter(changed, WidgetLayout::takeMessage());
+    }
+
     static void renderGeneralPage()
     {
         const bool changed = generalConfig.renderConfig(config);
@@ -412,9 +419,9 @@ namespace InfoWidgets::PluginHUD
             }
             config = std::move(parsed);
         }
-        catch (const toml::parse_error &e)
+        catch (const std::exception &e)
         {
-            SKSE::log::error("LoadConfig: failed to parse '{}': {}", configFile, e.description());
+            SKSE::log::error("LoadConfig: failed to parse '{}': {}", configFile, e.what());
             return false;
         }
         SKSE::log::info("Parse done, now changing the configuration");
