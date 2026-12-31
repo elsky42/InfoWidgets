@@ -452,7 +452,7 @@ namespace InfoWidgets::WidgetLayout
             for (const auto &id : ContainerExport::widgetsIn(bundle))
             {
                 if (!findWidget(id))
-                    unknown.emplace_back(id, "");
+                    unknown.emplace_back(ContainerData::cleanName(id), "");
                 else if (isOnHud(id))
                     onHud.emplace_back(displayNameOf(id), placeOf({false, id}));
             }
@@ -632,7 +632,9 @@ namespace InfoWidgets::WidgetLayout
             if (saved)
                 SKSE::log::info("Exported a container to {}/{}.toml", kExportFolder, fileName);
             else
-                SKSE::log::error("Could not write {}/{}.toml", kExportFolder, fileName);
+                SKSE::log::error("Could not export to {}/{}.toml: the file can't be written, or something in the "
+                                 "container is drawn taller than the screen",
+                                 kExportFolder, fileName);
             s_message = saved ? "Exported to Exports/" + fileName + ".toml" : "Could not export, see the log";
         }
 

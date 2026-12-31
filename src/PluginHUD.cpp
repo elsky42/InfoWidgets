@@ -1,10 +1,10 @@
 #include "PluginHUD.h"
 
 #include <algorithm>
-#include <cerrno>
 #include <cmath>
-#include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <sstream>
 
 #include "PCH.h"
 #include "AttackSpeedWidget.h"
@@ -22,6 +22,7 @@
 #include "MovementSpeedWidget.h"
 #include "NoiseWidget.h"
 #include "ResistWidget.h"
+#include "SafeFile.h"
 #include "SeptimWidget.h"
 #include "ShoutCooldownWidget.h"
 #include "SleepWidget.h"
@@ -178,33 +179,15 @@ namespace InfoWidgets::PluginHUD
         }
         WidgetLayout::saveConfig(config);
 
-        try
+        std::ostringstream text;
+        text << config;
+        if (const auto error = SafeFile::write(configFile, text.str()))
         {
-            std::filesystem::path p(configFile);
-            if (p.has_parent_path())
-            {
-                std::filesystem::create_directories(p.parent_path());
-            }
-        }
-        catch (const std::filesystem::filesystem_error &e)
-        {
-            SKSE::log::error("Failed to create parent directories for config file {}: {}", configFile, e.what());
+            SKSE::log::error("Failed to write config file {}: {}", configFile, error.message());
             return false;
         }
-
-        std::ofstream file(configFile);
-        if (file.is_open())
-        {
-            SKSE::log::info("Wrote file {}", configFile);
-            file << config;
-            file.flush();
-            return file.good();
-        }
-        else
-        {
-            SKSE::log::error("Failed to open config file {} for writing: {}", configFile, std::strerror(errno));
-        }
-        return false;
+        SKSE::log::info("Wrote file {}", configFile);
+        return true;
     }
 
     static float footerHeight()

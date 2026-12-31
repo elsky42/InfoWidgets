@@ -224,6 +224,12 @@ namespace
         const auto named = file("name = \"a\\nb\\u202E" + std::string(100, 'x') + "\"", "");
         check(named && nameOf(*named) == "ab" + std::string(61, 'x'), "container names are cleaned and cut");
 
+        std::string growing = "format = 1\n";
+        for (int i = 0; i < 20; ++i)
+            growing += "[[containers]]\nid = 'c" + std::to_string(i) + "'\nsizeScale = 1000.0\n" +
+                       (i < 19 ? "children = [{kind = 'container', id = 'c" + std::to_string(i + 1) + "'}]\n" : "");
+        check(!parse(growing), "scales that multiply to infinity, even without widgets");
+
         const auto nestedFile = [](int count) {
             std::string text = "format = 1\n";
             for (int i = 0; i < count; ++i)
@@ -238,6 +244,28 @@ namespace
         unusable.widgets.insert_or_assign("Fire", toml::table{{"size", 90.0}});
         check(!save(std::filesystem::temp_directory_path(), "never written", unusable),
               "nothing is exported that could not be imported");
+    }
+
+    void testParserErrors()
+    {
+        std::printf("the parser reports malformed text as an error\n");
+
+        for (const char *text : {"[=]", "[.a]", "a\u00E9 = 1", "[a\u00E9]", "a = 1\u00E9", "a = 1.\u00E9", "\u2028[a] \u00A9"})
+        {
+            bool rejected = false;
+            try
+            {
+                const auto parsed = toml::parse(std::string_view(text));
+            }
+            catch (const std::exception &)
+            {
+                rejected = true;
+            }
+            check(rejected, text);
+        }
+        check(toml::parse(std::string_view("a = 'R\u00E9sistances' # \u00E9"))["a"].value_or(std::string{}) ==
+                  "R\u00E9sistances",
+              "accents in quotes and comments still work");
     }
 
     void testDamagedFiles()
@@ -306,6 +334,26 @@ namespace
             check(!files[2].bundle, "so is one that is too big");
         }
 
+        const auto countFiles = [&] {
+            return std::distance(std::filesystem::directory_iterator(folder / "Exports"), {});
+        };
+        const auto before = countFiles();
+        check(!save(folder / "Exports", "Folder", resists()), "a file that cannot be moved into place is reported");
+        check(countFiles() == before, "and leaves no temporary file behind");
+
+        auto renamed = resists();
+        renamed.containers[0].name = "Second";
+        const auto alphaName = [&] {
+            const auto listed = list(folder / "Exports");
+            return listed.empty() || !listed[0].bundle ? std::string{} : nameOf(*listed[0].bundle);
+        };
+        std::filesystem::create_directories(folder / "Exports" / "alpha.toml.tmp");
+        check(!save(folder / "Exports", "alpha", renamed), "a temporary file that cannot be written is reported");
+        check(alphaName() == "Resists", "a failed replace keeps the old export");
+        std::filesystem::remove(folder / "Exports" / "alpha.toml.tmp");
+        check(save(folder / "Exports", "alpha", renamed) && alphaName() == "Second", "a good replace takes its place");
+        check(countFiles() == before, "without leaving a temporary file");
+
         check(!save(folder / "Exports" / "alpha.toml", "x", resists()), "a folder that cannot be made is reported");
         std::filesystem::remove_all(folder);
     }
@@ -321,6 +369,7 @@ int main()
     testFileNames();
     testRandomFileNames();
     testHostileContents();
+    testParserErrors();
     testDamagedFiles();
     testFiles();
     return report();

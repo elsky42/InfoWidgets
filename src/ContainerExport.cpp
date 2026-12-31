@@ -1,4 +1,5 @@
 #include "ContainerExport.h"
+#include "SafeFile.h"
 
 #include <algorithm>
 #include <cmath>
@@ -69,7 +70,7 @@ namespace InfoWidgets::ContainerExport
             for (const auto &container : bundle.containers)
             {
                 const float scale = ContainerTree::scaleOf(bundle.containers, container);
-                if (!(container.sizeScale > 0.0f) || !(scale > 0.0f))
+                if (!(container.sizeScale > 0.0f) || !(scale > 0.0f && scale <= kMaxNumber))
                     return false;
                 for (const auto &child : container.children)
                 {
@@ -262,11 +263,7 @@ namespace InfoWidgets::ContainerExport
             const std::string contents = format(bundle);
             if (!parse(contents))
                 return false;
-            std::filesystem::create_directories(folder);
-            std::ofstream file(pathOf(folder, name), std::ios::binary);
-            file << contents;
-            file.close();
-            return file.good();
+            return !SafeFile::write(pathOf(folder, name), contents);
         }
         catch (const std::exception &)
         {

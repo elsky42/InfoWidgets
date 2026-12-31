@@ -330,7 +330,8 @@ namespace InfoWidgets::WidgetLayout
             }
             for (const auto &name : names)
                 if (auto *widget = findWidget(name); widget && widget->partner())
-                    if (std::find(names.begin(), names.end(), widget->partner()->widgetConfigName()) == names.end())
+                    if (!widget->isIcon() ||
+                        std::find(names.begin(), names.end(), widget->partner()->widgetConfigName()) == names.end())
                         widget->shareWithPartner();
 
             const auto *target = ContainerTree::find(s_containers, targetId);
