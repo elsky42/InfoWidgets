@@ -30,7 +30,7 @@ For fast local iteration without a Windows machine, the project can be cross-com
 ### Prerequisites
 
 - Wine (e.g. `winehq-staging`)
-- Python 3, `msitools`, `winbind`, CMake 3.21+, Ninja
+- Python 3, `msitools`, `winbind`, CMake 4.2+, Ninja
 - ~5 GB disk space for the downloaded MSVC toolchain and Windows SDK
 
 ### One-time setup
@@ -72,7 +72,8 @@ For fast local iteration without a Windows machine, the project can be cross-com
            "CMAKE_C_COMPILER": "cl",
            "CMAKE_CXX_COMPILER": "cl",
            "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/cmake/triplets-wine",
-           "VCPKG_OVERLAY_PORTS": "${sourceDir}/cmake/ports-wine"
+           "VCPKG_OVERLAY_PORTS": "${sourceDir}/cmake/ports-wine;${sourceDir}/extern/CommonLibSSE-NG/cmake/ports",
+           "CMAKE_INTERMEDIATE_DIR_STRATEGY": "SHORT"
          }
        }
      ],

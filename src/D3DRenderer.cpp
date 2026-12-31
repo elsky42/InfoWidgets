@@ -118,7 +118,7 @@ namespace InfoWidgets::D3DRenderer
 
     static bool Init()
     {
-        auto *rd = RE::BSGraphics::Renderer::GetRendererData();
+        auto *rd = RE::BSGraphics::Renderer::GetRendererDataSingleton();
         if (!rd)
             return false;
 
@@ -177,7 +177,7 @@ namespace InfoWidgets::D3DRenderer
         if (ui && ui->IsMenuOpen(RE::MainMenu::MENU_NAME))
             return;
 
-        auto *rd = RE::BSGraphics::Renderer::GetRendererData();
+        auto *rd = RE::BSGraphics::Renderer::GetRendererDataSingleton();
         if (!rd)
             return;
 

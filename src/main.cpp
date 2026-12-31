@@ -51,7 +51,7 @@ SKSEPluginInfo(
 
 SKSEPluginLoad(const SKSE::LoadInterface *skse)
 {
-    SKSE::Init(skse);
+    SKSE::Init(skse, {.log = false});
 
     // 14 is the minimum for one write_call<5>, 64 gives margin for a second hook
     SKSE::AllocTrampoline(64);

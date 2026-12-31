@@ -2,9 +2,16 @@
   "name": "infowidgets",
   "version": "1.0.0",
   "dependencies": [
-    "spdlog",
-    "simpleini",
+    {
+      "name": "spdlog",
+      "features": [
+        "wchar"
+      ]
+    },
     "rapidcsv",
+    "directxmath",
+    "directxtk",
+    "commonlib-shared",
     "tomlplusplus",
     "yoga"
   ]

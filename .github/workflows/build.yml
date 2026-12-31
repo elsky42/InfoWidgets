@@ -31,14 +31,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-lint-x64-windows-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-lint-x64-windows-
-
-      - name: Patch CommonLibSSE-NG for clang compatibility
-        shell: bash
-        run: |
-          sed -i 's/a_rhs\.storage\.address/a_rhs._storage.address/' extern/CommonLibSSE-NG/include/RE/B/BSTPointerAndFlags.h
-          sed -i 's/a_src\.Begin()/a_src.begin()/g; s/a_src\.End()/a_src.end()/g' extern/CommonLibSSE-NG/include/RE/G/GHashSetBase.h
+          key: vcpkg-lint-x64-windows-static-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-lint-x64-windows-static-
 
       - name: Configure CMake
         env:
@@ -78,8 +72,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-x64-windows-static-md-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-x64-windows-static-md-
+          key: vcpkg-x64-windows-static-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-x64-windows-static-
 
       - name: Configure CMake
         env:

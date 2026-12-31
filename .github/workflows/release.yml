@@ -37,8 +37,8 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/vcpkg-cache
-          key: vcpkg-x64-windows-static-md-${{ hashFiles('vcpkg.json') }}
-          restore-keys: vcpkg-x64-windows-static-md-
+          key: vcpkg-x64-windows-static-${{ hashFiles('vcpkg.json') }}
+          restore-keys: vcpkg-x64-windows-static-
 
       - name: Update version in CMakeLists.txt
         shell: bash

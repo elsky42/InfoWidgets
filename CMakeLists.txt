@@ -21,6 +21,7 @@ set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
 
 set(BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(ENABLE_SKYRIM_VR OFF CACHE BOOL "" FORCE)
+set(SKSE_SUPPORT_PATCH_SAFETY OFF CACHE BOOL "" FORCE)
 add_subdirectory(extern/CommonLibSSE-NG)
 find_package(spdlog CONFIG REQUIRED)
 find_package(yoga CONFIG REQUIRED)
@@ -61,7 +62,6 @@ target_link_libraries(${PROJECT_NAME} PRIVATE
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
-    SKSE_SUPPORT_XBYAK
     WIN32_LEAN_AND_MEAN
     NOMINMAX
     UNICODE
@@ -96,6 +96,7 @@ add_custom_command(
             $<$<CONFIG:RelWithDebInfo>:copy> $<$<CONFIG:RelWithDebInfo>:$<TARGET_PDB_FILE:${PROJECT_NAME}>>
             $<$<CONFIG:RelWithDebInfo>:${CMAKE_BINARY_DIR}/InfoWidgets/SKSE/Plugins>
     ${FONT_COPY_COMMANDS}
+    COMMAND ${CMAKE_COMMAND} -E copy "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE" "${CMAKE_BINARY_DIR}/InfoWidgets/SKSE/Plugins/InfoWidgets/LICENSE.txt"
     COMMAND ${CMAKE_COMMAND} -E chdir "${CMAKE_BINARY_DIR}/InfoWidgets"
             ${CMAKE_COMMAND} -E tar "cfv" "${CMAKE_BINARY_DIR}/InfoWidget-${PROJECT_VERSION}.zip" --format=zip
                                     "SKSE"
