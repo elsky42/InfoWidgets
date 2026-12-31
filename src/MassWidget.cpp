@@ -22,7 +22,7 @@ namespace InfoWidgets
 
     MassIconWidget::MassIconWidget()
     {
-        _icon = _defaultIcon = ICON_FA_WEIGHT_SCALE;
+        _icon = _defaultIcon = ICON_FA_DUMBBELL;
     }
 
     std::string MassIconWidget::widgetConfigName() { return "MassIconWidget"; }
